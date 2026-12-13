@@ -958,7 +958,7 @@
             onclick: () => handleStepPortions(meal, -1),
           }),
           el("div", { class: "stepper-count" }, [
-            el("strong", { text: `${meal.portionsLeft} / ${meal.portionsTotal}` }),
+            el("strong", { text: String(meal.portionsLeft) }),
             el("span", { text: meal.portionsLeft === 1 ? "portion left" : "portions left" }),
           ]),
           el("button", {
@@ -1327,7 +1327,7 @@
     meta.appendChild(el("span", { class: `badge ${storage}`, text: storage === "freezer" ? "Freezer" : "Fridge" }));
     if (kind === "active") {
       const fresh = Core.mealFreshness(item, Core.todayIsoDate());
-      meta.appendChild(el("span", { class: "badge", text: `${item.portionsLeft} / ${item.portionsTotal} left` }));
+      meta.appendChild(el("span", { class: "badge", text: `${item.portionsLeft} ${item.portionsLeft === 1 ? "portion" : "portions"} left` }));
       meta.appendChild(el("span", { class: fresh.level === "fresh" ? "badge" : `badge ${fresh.level}`, text: fresh.label }));
     } else {
       meta.appendChild(el("span", { class: "badge", text: `Last prepped ${item.lastPrepped}` }));
