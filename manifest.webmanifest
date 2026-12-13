@@ -1,0 +1,17 @@
+{
+  "name": "Mise en Place",
+  "short_name": "Mise en Place",
+  "description": "Private kitchen pantry and prepped meal inventory.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#080b10",
+  "theme_color": "#080b10",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

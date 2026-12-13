@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      var s = localStorage.getItem("mise-color-scheme");
+      if (s === "light" || s === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = s;
+      }
+    } catch (e) {}
+  </script>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mise en Place">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Mise en Place</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="locked">
+
+  <!-- 1. PIN Unlock Dialog (shown every visit; PIN is never persisted) -->
+  <dialog id="pin-dialog" class="modal modal-narrow modal-top" closedby="none" aria-labelledby="pin-title">
+    <form id="pin-form" novalidate>
+      <div class="auth-head">
+        <h1 id="pin-title">Mise en Place</h1>
+        <p id="pin-sub" class="auth-sub">Enter your PIN to unlock the kitchen.</p>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="pin-input">PIN</label>
+          <div class="input-row">
+            <input id="pin-input" name="pin" type="password" inputmode="numeric"
+                   autocomplete="current-password" enterkeyhint="done"
+                   autocorrect="off" autocapitalize="none" spellcheck="false"
+                   required autofocus aria-describedby="pin-error">
+            <button id="pin-toggle" class="btn" type="button" aria-pressed="false" aria-label="Show PIN">Show</button>
+          </div>
+          <p id="pin-error" class="field-err" role="status" aria-live="polite"></p>
+        </div>
+        <button id="pin-submit" class="btn btn-primary" type="submit" style="width:100%">Unlock</button>
+        <div style="text-align:center">
+          <button id="pin-reset-btn" class="link-btn" type="button">Reset device setup or update token</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 2. First-Time Setup Dialog -->
+  <dialog id="setup-dialog" class="modal modal-top" closedby="none" aria-labelledby="setup-title">
+    <form id="setup-form" novalidate>
+      <div class="auth-head">
+        <h1 id="setup-title">Set Up Mise en Place</h1>
+        <p class="auth-sub">Connect your private GitHub data repo once. Your token stays encrypted on this device behind your PIN.</p>
+      </div>
+      <div class="modal-body">
+        <ol class="setup-steps">
+          <li>Create a fine-grained GitHub token at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">github.com/settings/personal-access-tokens/new</a>.</li>
+          <li>Select <strong>Only select repositories</strong> &rarr; <code>Ashrit-K/mise-en-place-data</code>.</li>
+          <li>Under <strong>Repository permissions</strong>, set <strong>Contents</strong> to <strong>Read and write</strong>, generate, and paste below.</li>
+        </ol>
+
+        <div class="field">
+          <label for="setup-repo">Private Data Repository (owner/repo)</label>
+          <input id="setup-repo" name="repo" type="text" value="Ashrit-K/mise-en-place-data"
+                 autocorrect="off" autocapitalize="none" spellcheck="false"
+                 enterkeyhint="next" required>
+        </div>
+
+        <div class="field">
+          <label for="setup-pat">GitHub Fine-Grained Token</label>
+          <div class="input-row">
+            <input id="setup-pat" name="pat" type="password" autocomplete="off"
+                   autocorrect="off" autocapitalize="none" spellcheck="false"
+                   enterkeyhint="next" required autofocus>
+            <button id="setup-pat-toggle" class="btn" type="button" aria-pressed="false" aria-label="Show token">Show</button>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="setup-pin">Shared PIN (4+ digits)</label>
+            <input id="setup-pin" name="pin" type="password" inputmode="numeric"
+                   autocomplete="new-password" autocorrect="off" autocapitalize="none" spellcheck="false"
+                   minlength="4" enterkeyhint="next" required>
+          </div>
+          <div class="field">
+            <label for="setup-pin2">Confirm PIN</label>
+            <input id="setup-pin2" name="pin2" type="password" inputmode="numeric"
+                   autocomplete="new-password" autocorrect="off" autocapitalize="none" spellcheck="false"
+                   minlength="4" enterkeyhint="done" required>
+          </div>
+        </div>
+
+        <p id="setup-error" class="field-err" role="status" aria-live="polite"></p>
+      </div>
+      <div class="modal-foot">
+        <button id="setup-cancel" class="btn btn-ghost" type="button" hidden>Cancel</button>
+        <button id="setup-submit" class="btn btn-primary" type="submit">Verify &amp; Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 3. Add / Edit / Restock Meal Dialog -->
+  <dialog id="meal-dialog" class="modal modal-wide" aria-labelledby="meal-dialog-title">
+    <form id="meal-form" novalidate>
+      <div class="modal-head">
+        <h1 id="meal-dialog-title">Add Prepped Meal</h1>
+        <button id="meal-close-x" class="btn btn-compact btn-ghost" type="button" aria-label="Close">Close</button>
+      </div>
+      <div class="modal-body">
+        <input id="meal-id" type="hidden">
+        <input id="meal-mode" type="hidden" value="active">
+        <input id="meal-template-id" type="hidden">
+
+        <div class="field">
+          <label for="meal-name">Dish Name</label>
+          <input id="meal-name" name="name" type="text" placeholder="e.g. Lemon Herb Chicken & Rice"
+                 enterkeyhint="next" required autofocus>
+        </div>
+
+        <fieldset class="radio-group">
+          <legend>Storage</legend>
+          <div class="radio-pills">
+            <label class="radio-pill"><input type="radio" name="storage" value="fridge" checked> Fridge</label>
+            <label class="radio-pill"><input type="radio" name="storage" value="freezer"> Freezer</label>
+          </div>
+        </fieldset>
+
+        <div class="form-grid-2">
+          <div class="field" id="meal-portions-left-wrap">
+            <label for="meal-portions-left" id="meal-portions-left-label">Portions</label>
+            <input id="meal-portions-left" name="portionsLeft" type="number" inputmode="numeric"
+                   min="1" max="99" step="1" value="4" required>
+          </div>
+          <div class="field" id="meal-portions-total-wrap" hidden>
+            <label for="meal-portions-total">Original Batch Size</label>
+            <input id="meal-portions-total" name="portionsTotal" type="number" inputmode="numeric"
+                   min="1" max="99" step="1" value="4">
+          </div>
+          <div class="field">
+            <label for="meal-date" id="meal-date-label">Prep Date</label>
+            <input id="meal-date" name="prepDate" type="date" required>
+          </div>
+        </div>
+
+        <fieldset class="radio-group">
+          <legend>Nutrition Entry Mode</legend>
+          <div class="radio-pills">
+            <label class="radio-pill"><input type="radio" name="macroMode" value="portion" checked> Per portion</label>
+            <label class="radio-pill"><input type="radio" name="macroMode" value="batch"> Whole batch (&divide; portions)</label>
+          </div>
+        </fieldset>
+
+        <div class="macro-inputs">
+          <div class="field">
+            <label for="meal-kcal">Calories (kcal)</label>
+            <input id="meal-kcal" name="kcal" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 420">
+          </div>
+          <div class="field">
+            <label for="meal-protein">Protein (g)</label>
+            <input id="meal-protein" name="protein" type="number" inputmode="decimal" min="0" step="0.1" placeholder="e.g. 38">
+          </div>
+          <div class="field">
+            <label for="meal-carbs">Carbs (g)</label>
+            <input id="meal-carbs" name="carbs" type="number" inputmode="decimal" min="0" step="0.1" placeholder="e.g. 32">
+          </div>
+          <div class="field">
+            <label for="meal-fat">Fat (g)</label>
+            <input id="meal-fat" name="fat" type="number" inputmode="decimal" min="0" step="0.1" placeholder="e.g. 14">
+          </div>
+          <div class="field">
+            <label for="meal-sodium">Sodium (mg)</label>
+            <input id="meal-sodium" name="sodium" type="number" inputmode="numeric" min="0" step="1" placeholder="e.g. 680">
+          </div>
+        </div>
+
+        <div class="macro-preview" id="meal-macro-preview">
+          <span id="meal-macro-preview-text">Per portion: enter macros above (all optional)</span>
+          <button id="meal-calc-kcal" class="btn btn-compact" type="button" hidden>Fill est. kcal</button>
+        </div>
+
+        <div class="field">
+          <label for="meal-notes">Short Notes (optional)</label>
+          <input id="meal-notes" name="notes" type="text" placeholder="e.g. Glass boxes, reheat 3 min, serve with greens">
+        </div>
+
+        <div class="field">
+          <label for="meal-recipe">Recipe &amp; Prep Instructions (optional — saved for future batches)</label>
+          <textarea id="meal-recipe" name="recipe" rows="6"
+                    placeholder="Ingredients and step-by-step instructions so you can reuse this prep later..."></textarea>
+        </div>
+
+        <p id="meal-error" class="field-err" role="status" aria-live="polite"></p>
+      </div>
+      <div class="modal-foot">
+        <button id="meal-delete-btn" class="btn btn-danger" type="button" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button id="meal-cancel-btn" class="btn" type="button">Cancel</button>
+        <button id="meal-submit-btn" class="btn btn-primary" type="submit">Save Meal</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 4. Recipe Reader Dialog (iPad-friendly) -->
+  <dialog id="recipe-dialog" class="modal modal-wide" closedby="any" aria-labelledby="recipe-title">
+    <div class="modal-head">
+      <h1 id="recipe-title">Recipe</h1>
+      <button id="recipe-close-x" class="btn btn-compact btn-ghost" type="button">Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="recipe-meta" id="recipe-meta"></div>
+      <div class="macro-bar" id="recipe-macros" style="margin-bottom:12px"></div>
+      <p class="meal-note" id="recipe-note" style="margin-bottom:12px" hidden></p>
+      <pre class="recipe-text" id="recipe-body"></pre>
+    </div>
+    <div class="modal-foot">
+      <button id="recipe-copy-btn" class="btn" type="button">Copy Recipe</button>
+      <button id="recipe-edit-btn" class="btn" type="button">Edit</button>
+      <button id="recipe-done-btn" class="btn btn-primary" type="button" autofocus>Done</button>
+    </div>
+  </dialog>
+
+  <!-- 5. Add / Edit Pantry Item Dialog -->
+  <dialog id="pantry-dialog" class="modal" aria-labelledby="pantry-dialog-title">
+    <form id="pantry-form" novalidate>
+      <div class="modal-head">
+        <h1 id="pantry-dialog-title">Add Ingredient</h1>
+        <button id="pantry-close-x" class="btn btn-compact btn-ghost" type="button">Close</button>
+      </div>
+      <div class="modal-body">
+        <input id="pantry-id" type="hidden">
+        <div class="field">
+          <label for="pantry-name">Ingredient Name</label>
+          <input id="pantry-name" name="name" type="text" placeholder="e.g. Smoked Paprika" required autofocus>
+        </div>
+
+        <div class="field">
+          <label for="pantry-category">Category</label>
+          <select id="pantry-category" name="category"></select>
+        </div>
+
+        <fieldset class="radio-group">
+          <legend>Stock Status</legend>
+          <div class="radio-pills">
+            <label class="radio-pill"><input type="radio" name="status" value="in_stock" checked> In Stock</label>
+            <label class="radio-pill"><input type="radio" name="status" value="low"> Low</label>
+            <label class="radio-pill"><input type="radio" name="status" value="out"> Out</label>
+          </div>
+        </fieldset>
+
+        <div class="field">
+          <label for="pantry-notes">Notes (optional)</label>
+          <input id="pantry-notes" name="notes" type="text" placeholder="e.g. Whole seeds, top shelf">
+        </div>
+
+        <p id="pantry-error" class="field-err" role="status" aria-live="polite"></p>
+      </div>
+      <div class="modal-foot">
+        <button id="pantry-delete-btn" class="btn btn-danger" type="button" hidden>Delete</button>
+        <span class="spacer"></span>
+        <button id="pantry-cancel-btn" class="btn" type="button">Cancel</button>
+        <button id="pantry-submit-btn" class="btn btn-primary" type="submit">Save Item</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 6. Bulk Add Pantry Dialog -->
+  <dialog id="bulk-dialog" class="modal" aria-labelledby="bulk-title">
+    <form id="bulk-form" novalidate>
+      <div class="modal-head">
+        <h1 id="bulk-title">Bulk Add Ingredients</h1>
+        <button id="bulk-close-x" class="btn btn-compact btn-ghost" type="button">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="bulk-category">Category for All Items</label>
+          <select id="bulk-category" name="category"></select>
+        </div>
+        <div class="field">
+          <label for="bulk-text">Ingredients (comma or newline separated)</label>
+          <textarea id="bulk-text" name="text" rows="7" autofocus
+                    placeholder="Cumin, Smoked Paprika, Black Pepper&#10;Thyme&#10;Oregano&#10;Garlic Powder"></textarea>
+          <p id="bulk-preview" class="field-hint">0 items detected. Existing "Out" items will be restocked automatically.</p>
+        </div>
+        <p id="bulk-error" class="field-err" role="status" aria-live="polite"></p>
+      </div>
+      <div class="modal-foot">
+        <button id="bulk-cancel-btn" class="btn" type="button">Cancel</button>
+        <button id="bulk-submit-btn" class="btn btn-primary" type="submit">Add Items</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 7. Link Device / Security Dialog -->
+  <dialog id="pair-dialog" class="modal" closedby="any" aria-labelledby="pair-title">
+    <div class="modal-head">
+      <h1 id="pair-title">Link Another Device</h1>
+      <button id="pair-close-x" class="btn btn-compact btn-ghost" type="button">Close</button>
+    </div>
+    <div class="modal-body">
+      <p class="field-hint" style="margin-bottom:8px">
+        Scan this QR code with your iPad or Nidhi's phone camera, then enter your shared PIN. The QR code holds only your PIN-encrypted token.
+      </p>
+      <div class="qr-plate" id="qr-plate"></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button id="copy-pair-link-btn" class="btn" type="button" style="flex:1 1 180px">Copy Pairing Link</button>
+      </div>
+
+      <div class="pair-section">
+        <h2>Token &amp; PIN Maintenance</h2>
+        <p class="field-hint" style="margin-bottom:10px" id="pair-repo-label"></p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button id="reconfigure-btn" class="btn" type="button">Update Token / Change PIN</button>
+          <button id="clear-device-btn" class="btn btn-danger" type="button">Forget This Device</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button id="pair-done-btn" class="btn btn-primary" type="button" autofocus>Done</button>
+    </div>
+  </dialog>
+
+  <!-- 8. Confirmation Dialog -->
+  <dialog id="confirm-dialog" class="modal modal-narrow" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <div class="modal-head">
+        <h1 id="confirm-title">Confirm</h1>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-msg" style="margin:0; font-size:14.5px; color:var(--ink-2);"></p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" value="cancel" autofocus>Cancel</button>
+        <button id="confirm-ok-btn" class="btn btn-danger" value="confirm">Confirm</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Main App Shell -->
+  <div class="wrap">
+    <header class="topbar">
+      <span class="brand"><i class="brand-dot" aria-hidden="true"></i><span>Mise en Place</span></span>
+      <button id="sync-btn" class="sync-pill" type="button" data-state="synced" title="Click to refresh from GitHub">Synced</button>
+      <span class="topbar-spacer"></span>
+      <div class="topbar-actions">
+        <button id="copy-ai-btn" class="btn btn-compact btn-ai" type="button">Copy for AI</button>
+        <button id="pair-btn" class="btn btn-compact" type="button">Link Device</button>
+        <button id="theme-btn" class="btn btn-compact" type="button" aria-label="Toggle color theme">Theme</button>
+        <button id="lock-btn" class="btn btn-compact" type="button">Lock</button>
+      </div>
+    </header>
+
+    <section class="summary-strip" aria-label="Kitchen overview">
+      <button class="kpi-btn" type="button" data-jump="fridge">
+        <span class="kpi-label">Fridge</span>
+        <span class="kpi-val fridge" id="kpi-fridge">0</span>
+      </button>
+      <button class="kpi-btn" type="button" data-jump="freezer">
+        <span class="kpi-label">Freezer</span>
+        <span class="kpi-val freezer" id="kpi-freezer">0</span>
+      </button>
+      <button class="kpi-btn" type="button" data-jump="pantry">
+        <span class="kpi-label">In Stock</span>
+        <span class="kpi-val" id="kpi-instock">0</span>
+      </button>
+      <button class="kpi-btn" type="button" data-jump="low">
+        <span class="kpi-label">Low / Out</span>
+        <span class="kpi-val warn" id="kpi-low">0</span>
+      </button>
+    </section>
+
+    <nav class="tablist" role="tablist" aria-label="Kitchen sections">
+      <button type="button" role="tab" id="tab-meals" aria-controls="panel-meals" aria-selected="true">
+        Prepped Meals <span class="tab-chip" id="chip-meals">0</span>
+      </button>
+      <button type="button" role="tab" id="tab-pantry" aria-controls="panel-pantry" aria-selected="false">
+        Pantry <span class="tab-chip" id="chip-pantry">0</span>
+      </button>
+    </nav>
+
+    <!-- Tab 1: Prepped Meals -->
+    <section id="panel-meals" role="tabpanel" aria-labelledby="tab-meals">
+      <div class="toolbar">
+        <div class="chip-row" role="group" aria-label="Filter prepped meals">
+          <button class="chip" type="button" data-meal-filter="fridge" aria-pressed="true">Fridge <span class="chip-count" id="cnt-fridge">0</span></button>
+          <button class="chip" type="button" data-meal-filter="freezer" aria-pressed="false">Freezer <span class="chip-count" id="cnt-freezer">0</span></button>
+          <button class="chip" type="button" data-meal-filter="all" aria-pressed="false">All Active <span class="chip-count" id="cnt-all">0</span></button>
+          <button class="chip" type="button" data-meal-filter="past" aria-pressed="false">Past Preps <span class="chip-count" id="cnt-past">0</span></button>
+        </div>
+        <button id="add-meal-btn" class="btn btn-primary" type="button">+ Add Meal</button>
+      </div>
+      <div id="meals-list" class="meals-grid"></div>
+    </section>
+
+    <!-- Tab 2: Pantry -->
+    <section id="panel-pantry" role="tabpanel" aria-labelledby="tab-pantry" hidden>
+      <div class="pantry-controls">
+        <search>
+          <div class="pantry-search-row">
+            <label for="pantry-search" class="visually-hidden">Search pantry ingredients</label>
+            <input id="pantry-search" type="search" placeholder="Search spices & ingredients..."
+                   autocorrect="off" autocapitalize="none" spellcheck="false">
+            <button id="add-pantry-btn" class="btn btn-primary" type="button">+ Add</button>
+            <button id="bulk-pantry-btn" class="btn" type="button">Bulk Add</button>
+          </div>
+        </search>
+        <div class="chip-row" id="pantry-cat-chips" role="group" aria-label="Filter by category"></div>
+      </div>
+      <div id="pantry-list" class="pantry-grid"></div>
+    </section>
+
+    <footer>
+      <span id="footer-updated">Not synced yet</span>
+      <span>Private GitHub-backed kitchen inventory</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toast-msg"></span>
+    <button id="toast-action" class="btn btn-compact btn-primary" type="button" hidden></button>
+  </div>
+
+  <script src="core.js"></script>
+  <script src="qr.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="28" fill="#0d141d"/>
+  <rect x="10" y="10" width="108" height="108" rx="20" fill="none" stroke="#2f3d4d" stroke-width="3"/>
+  <!-- Minimalist prep bowls / mise en place grid -->
+  <rect x="26" y="28" width="34" height="32" rx="8" fill="#1b2635" stroke="#5aa9ff" stroke-width="3"/>
+  <rect x="68" y="28" width="34" height="32" rx="8" fill="#1b2635" stroke="#2ee59d" stroke-width="3"/>
+  <rect x="26" y="68" width="76" height="32" rx="8" fill="#1b2635" stroke="#f7b731" stroke-width="3"/>
+  <circle cx="43" cy="44" r="5" fill="#5aa9ff"/>
+  <circle cx="85" cy="44" r="5" fill="#2ee59d"/>
+  <rect x="40" y="80" width="48" height="8" rx="4" fill="#f7b731"/>
+</svg>
