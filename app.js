@@ -1000,7 +1000,7 @@
 
     const active = (state.data.meals || [])
       .filter((m) => state.mealFilter === "all" || m.storage === state.mealFilter)
-      .sort((a, b) => (a.prepDate || "").localeCompare(b.prepDate || ""));
+      .sort((a, b) => Core.mealFreshness(a, today).daysLeft - Core.mealFreshness(b, today).daysLeft);
 
     if (!active.length) {
       const label =
@@ -1043,7 +1043,11 @@
                 svgIcon(meal.storage === "freezer" ? "freezer" : "fridge"),
                 meal.storage === "freezer" ? "Freezer" : "Fridge",
               ]),
-              el("span", { class: freshClass, text: fresh.label }),
+              el("span", {
+                class: freshClass,
+                text: fresh.label,
+                title: fresh.bestBefore ? `Prepped ${meal.prepDate} · Best by ${fresh.bestBefore}` : `Prepped ${meal.prepDate}`,
+              }),
             ]),
           ]),
           el("div", { class: "stepper-row" }, [
@@ -1267,6 +1271,7 @@
 
     const showTotal = mode === "edit-active";
     $("meal-portions-total-wrap").hidden = !showTotal;
+    $("meal-best-before-wrap").hidden = mode === "edit-past";
     $("meal-delete-btn").hidden = mode === "add" || mode === "restock";
 
     if (mode === "add") {
@@ -1279,6 +1284,7 @@
       $("meal-portions-left").value = "4";
       $("meal-portions-total").value = "4";
       $("meal-date").value = Core.todayIsoDate();
+      $("meal-best-before").value = "";
       $("meal-kcal").value = "";
       $("meal-protein").value = "";
       $("meal-carbs").value = "";
@@ -1296,6 +1302,7 @@
       $("meal-portions-left").value = String(item.portionsLeft);
       $("meal-portions-total").value = String(item.portionsTotal);
       $("meal-date").value = item.prepDate;
+      $("meal-best-before").value = item.bestBefore || "";
       $("meal-kcal").value = item.macros.kcal !== null ? String(item.macros.kcal) : "";
       $("meal-protein").value = item.macros.protein !== null ? String(item.macros.protein) : "";
       $("meal-carbs").value = item.macros.carbs !== null ? String(item.macros.carbs) : "";
@@ -1313,6 +1320,7 @@
       $("meal-portions-left").value = String(item.defaultPortions || 4);
       $("meal-portions-total").value = String(item.defaultPortions || 4);
       $("meal-date").value = Core.todayIsoDate();
+      $("meal-best-before").value = "";
       $("meal-kcal").value = item.macros.kcal !== null ? String(item.macros.kcal) : "";
       $("meal-protein").value = item.macros.protein !== null ? String(item.macros.protein) : "";
       $("meal-carbs").value = item.macros.carbs !== null ? String(item.macros.carbs) : "";
@@ -1390,6 +1398,7 @@
         ? Math.max(portionsLeft, Math.round(Number($("meal-portions-total").value) || portionsLeft))
         : portionsLeft;
     const prepDate = $("meal-date").value || Core.todayIsoDate();
+    const bestBefore = $("meal-best-before").value || null;
     const macros = computeEffectiveMealMacros();
     const notes = $("meal-notes").value.trim();
     const recipe = $("meal-recipe").value.trim();
@@ -1418,6 +1427,7 @@
         portionsLeft,
         portionsTotal: portionsLeft,
         prepDate,
+        bestBefore,
         macros,
         notes,
         recipe,
@@ -1436,6 +1446,7 @@
       portionsLeft,
       portionsTotal,
       prepDate,
+      bestBefore,
       macros,
       notes,
       recipe,
@@ -1465,7 +1476,13 @@
     if (kind === "active") {
       const fresh = Core.mealFreshness(item, Core.todayIsoDate());
       meta.appendChild(el("span", { class: "badge", text: `${item.portionsLeft} ${item.portionsLeft === 1 ? "portion" : "portions"} left` }));
-      meta.appendChild(el("span", { class: fresh.level === "fresh" ? "badge" : `badge ${fresh.level}`, text: fresh.label }));
+      meta.appendChild(
+        el("span", {
+          class: fresh.level === "fresh" ? "badge" : `badge ${fresh.level}`,
+          text: fresh.label,
+          title: fresh.bestBefore ? `Prepped ${item.prepDate} · Best by ${fresh.bestBefore}` : `Prepped ${item.prepDate}`,
+        })
+      );
     } else {
       meta.appendChild(el("span", { class: "badge", text: `Last prepped ${item.lastPrepped}` }));
     }

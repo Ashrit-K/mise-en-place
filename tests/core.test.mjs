@@ -68,34 +68,41 @@ test("Macro math: batch division, kcal estimation, and macro bar formatting (0 v
   );
 });
 
-test("Meal freshness thresholds for Fridge and Freezer", () => {
+test("Meal freshness computes best-before countdown for Fridge, Freezer, and custom bestBefore", () => {
+  // Fridge default: 4 days from prepDate
   assert.deepEqual(
     Core.mealFreshness({ storage: "fridge", prepDate: "2026-12-13" }, "2026-12-13"),
-    { days: 0, label: "Today", level: "fresh" }
+    { days: 0, daysLeft: 4, bestBefore: "2026-12-17", label: "4d left", level: "fresh" }
   );
   assert.deepEqual(
     Core.mealFreshness({ storage: "fridge", prepDate: "2026-12-10" }, "2026-12-13"),
-    { days: 3, label: "3d ago", level: "fresh" }
+    { days: 3, daysLeft: 1, bestBefore: "2026-12-14", label: "1d left", level: "warn" }
   );
   assert.deepEqual(
     Core.mealFreshness({ storage: "fridge", prepDate: "2026-12-09" }, "2026-12-13"),
-    { days: 4, label: "4d ago", level: "warn" }
+    { days: 4, daysLeft: 0, bestBefore: "2026-12-13", label: "Use today", level: "warn" }
   );
   assert.deepEqual(
     Core.mealFreshness({ storage: "fridge", prepDate: "2026-12-07" }, "2026-12-13"),
-    { days: 6, label: "6d ago", level: "stale" }
+    { days: 6, daysLeft: -2, bestBefore: "2026-12-11", label: "Past by 2d", level: "stale" }
+  );
+  // Freezer default: 90 days from prepDate
+  assert.deepEqual(
+    Core.mealFreshness({ storage: "freezer", prepDate: "2026-12-01" }, "2026-12-13"),
+    { days: 12, daysLeft: 78, bestBefore: "2027-03-01", label: "~11 wk left", level: "fresh" }
   );
   assert.deepEqual(
-    Core.mealFreshness({ storage: "freezer", prepDate: "2026-11-13" }, "2026-12-13"),
-    { days: 30, label: "30d ago", level: "fresh" }
+    Core.mealFreshness({ storage: "freezer", prepDate: "2026-10-04" }, "2026-12-13"),
+    { days: 70, daysLeft: 20, bestBefore: "2027-01-02", label: "~3 wk left", level: "warn" }
   );
   assert.deepEqual(
-    Core.mealFreshness({ storage: "freezer", prepDate: "2026-10-14" }, "2026-12-13"),
-    { days: 60, label: "60d ago", level: "warn" }
+    Core.mealFreshness({ storage: "freezer", prepDate: "2026-09-10" }, "2026-12-13"),
+    { days: 94, daysLeft: -4, bestBefore: "2026-12-09", label: "Past by 4d", level: "stale" }
   );
+  // Custom bestBefore override
   assert.deepEqual(
-    Core.mealFreshness({ storage: "freezer", prepDate: "2026-09-14" }, "2026-12-13"),
-    { days: 90, label: "90d ago", level: "stale" }
+    Core.mealFreshness({ storage: "freezer", prepDate: "2026-12-01", bestBefore: "2026-12-20" }, "2026-12-13"),
+    { days: 12, daysLeft: 7, bestBefore: "2026-12-20", label: "7d left", level: "warn" }
   );
 });
 
@@ -200,8 +207,8 @@ test("formatForAI outputs concise inventory prioritizing older fridge items", ()
 
   const text = Core.formatForAI(d, "2026-12-13");
   assert.match(text, /Kitchen Inventory \(as of 2026-12-13\)/);
-  assert.match(text, /Turkey Chili \(2 left \| 5d ago — use soon \| 390 kcal · 36P · 30C · 12F · 610mg Na \| Spicy\)/);
-  assert.match(text, /Garlic Salmon Bowls \(3 left \| 12d ago/);
+  assert.match(text, /Turkey Chili \(2 left \| Past by 1d — check freshness \| 390 kcal · 36P · 30C · 12F · 610mg Na \| Spicy\)/);
+  assert.match(text, /Garlic Salmon Bowls \(3 left \| ~11 wk left/);
   assert.match(text, /- Spices: Cumin, Oregano, Smoked Paprika/);
   assert.match(text, /Running Low: Soy Sauce/);
   assert.doesNotMatch(text, /Masalas/i);

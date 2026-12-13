@@ -115,25 +115,54 @@
     return Date.UTC(y, m - 1, d);
   }
 
+  const DEFAULT_SHELF_LIFE_DAYS = { fridge: 4, freezer: 90 };
+
+  function utcMsToIsoDay(ms) {
+    const d = new Date(ms);
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
   function mealFreshness(meal, todayIso) {
     const today = todayIso || todayIsoDate();
+    const storage = meal && meal.storage === "freezer" ? "freezer" : "fridge";
     const prepMs = parseIsoDayUtcMs(meal && meal.prepDate);
     const todayMs = parseIsoDayUtcMs(today);
-    if (prepMs === null || todayMs === null) {
-      return { days: 0, label: "Unknown", level: "fresh" };
+    const customBestMs = parseIsoDayUtcMs(meal && meal.bestBefore);
+
+    if ((prepMs === null && customBestMs === null) || todayMs === null) {
+      return { days: 0, daysLeft: 0, bestBefore: null, label: "Unknown", level: "fresh" };
     }
-    const days = Math.max(0, Math.round((todayMs - prepMs) / 86400000));
-    const label = days === 0 ? "Today" : `${days}d ago`;
-    const storage = meal && meal.storage === "freezer" ? "freezer" : "fridge";
+
+    const days = prepMs !== null ? Math.max(0, Math.round((todayMs - prepMs) / 86400000)) : 0;
+    const defaultDays = DEFAULT_SHELF_LIFE_DAYS[storage];
+    const bestBeforeMs = customBestMs !== null ? customBestMs : prepMs + defaultDays * 86400000;
+    const bestBefore = utcMsToIsoDay(bestBeforeMs);
+    const daysLeft = Math.round((bestBeforeMs - todayMs) / 86400000);
+
+    let label;
     let level = "fresh";
-    if (storage === "fridge") {
-      if (days >= 6) level = "stale";
-      else if (days >= 4) level = "warn";
+    if (daysLeft < 0) {
+      label = `Past by ${Math.abs(daysLeft)}d`;
+      level = "stale";
+    } else if (daysLeft === 0) {
+      label = "Use today";
+      level = "warn";
+    } else if (daysLeft < 14) {
+      label = `${daysLeft}d left`;
+      if ((storage === "fridge" && daysLeft <= 1) || (storage === "freezer" && daysLeft <= 21)) {
+        level = "warn";
+      }
     } else {
-      if (days >= 90) level = "stale";
-      else if (days >= 60) level = "warn";
+      label = `~${Math.round(daysLeft / 7)} wk left`;
+      if (storage === "freezer" && daysLeft <= 21) {
+        level = "warn";
+      }
     }
-    return { days, label, level };
+
+    return { days, daysLeft, bestBefore, label, level };
   }
 
   function createEmptyData(nowIso) {
@@ -161,6 +190,9 @@
       prepDate: (raw && typeof raw.prepDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.prepDate))
         ? raw.prepDate
         : todayIsoDate(),
+      bestBefore: (raw && typeof raw.bestBefore === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.bestBefore))
+        ? raw.bestBefore
+        : null,
       macros: normalizeMacros(raw && raw.macros),
       notes: String((raw && raw.notes) || "").trim(),
       recipe: String((raw && raw.recipe) || "").trim(),
@@ -302,6 +334,7 @@
         portionsLeft,
         portionsTotal,
         prepDate: mealInput.prepDate || (prev ? prev.prepDate : todayIsoDate()),
+        bestBefore: mealInput.bestBefore !== undefined ? mealInput.bestBefore : (prev ? prev.bestBefore : null),
         macros: mealInput.macros,
         notes: mealInput.notes,
         recipe: mealInput.recipe,
@@ -420,6 +453,7 @@
         portionsLeft: ov.portionsLeft !== undefined ? ov.portionsLeft : portions,
         portionsTotal: portions,
         prepDate,
+        bestBefore: ov.bestBefore || null,
         macros: ov.macros !== undefined ? ov.macros : past.macros,
         notes: ov.notes !== undefined ? ov.notes : past.notes,
         recipe: ov.recipe !== undefined ? ov.recipe : past.recipe,
@@ -608,18 +642,24 @@
     const today = todayIso || todayIsoDate();
     const lines = [`Kitchen Inventory (as of ${today})`, ""];
 
+    const sortByBestBefore = (a, b) => mealFreshness(a, today).daysLeft - mealFreshness(b, today).daysLeft;
     const fridgeMeals = (data.meals || [])
       .filter((m) => m.storage === "fridge" && m.portionsLeft > 0)
-      .sort((a, b) => (a.prepDate || "").localeCompare(b.prepDate || ""));
+      .sort(sortByBestBefore);
     const freezerMeals = (data.meals || [])
       .filter((m) => m.storage === "freezer" && m.portionsLeft > 0)
-      .sort((a, b) => (a.prepDate || "").localeCompare(b.prepDate || ""));
+      .sort(sortByBestBefore);
 
     if (fridgeMeals.length) {
       lines.push("Prepped Meals — Fridge:");
       for (const m of fridgeMeals) {
         const fresh = mealFreshness(m, today);
-        const ageText = fresh.level === "fresh" ? fresh.label : `${fresh.label} — use soon`;
+        const ageText =
+          fresh.level === "stale"
+            ? `${fresh.label} — check freshness`
+            : fresh.level === "warn"
+            ? `${fresh.label} — use soon`
+            : fresh.label;
         const macroStr = formatMacroBar(m.macros);
         const bits = [`${m.portionsLeft} left`, ageText];
         if (macroStr) bits.push(macroStr);
@@ -633,8 +673,14 @@
       lines.push("Prepped Meals — Freezer:");
       for (const m of freezerMeals) {
         const fresh = mealFreshness(m, today);
+        const ageText =
+          fresh.level === "stale"
+            ? `${fresh.label} — check quality`
+            : fresh.level === "warn"
+            ? `${fresh.label} — use soon`
+            : fresh.label;
         const macroStr = formatMacroBar(m.macros);
-        const bits = [`${m.portionsLeft} left`, fresh.label];
+        const bits = [`${m.portionsLeft} left`, ageText];
         if (macroStr) bits.push(macroStr);
         if (m.notes) bits.push(m.notes);
         lines.push(`- ${m.name} (${bits.join(" | ")})`);

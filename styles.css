@@ -18,10 +18,10 @@
   --bad:        #f27474;
   --fridge:     #4ade9e;
   --freezer:    #6ec6ff;
-  --protein:    #4ade9e;
-  --carbs:      #f5b942;
-  --fat:        #ee8866;
-  --sodium:     #94b8db;
+  --protein:    #34d399;
+  --carbs:      #fbbf24;
+  --fat:        #f472b6;
+  --sodium:     #7dd3fc;
   --glow-1:     rgba(229, 154, 84, .09);
   --glow-2:     rgba(74, 222, 158, .05);
   --card-shadow:0 2px 10px rgba(0, 0, 0, .24);
@@ -55,10 +55,10 @@
     --bad:        #c43636;
     --fridge:     #16794f;
     --freezer:    #1d6fb8;
-    --protein:    #16794f;
-    --carbs:      #a66300;
-    --fat:        #b8532a;
-    --sodium:     #4a6b8a;
+    --protein:    #047857;
+    --carbs:      #b45309;
+    --fat:        #be185d;
+    --sodium:     #0369a1;
     --glow-1:     rgba(184, 92, 30, .07);
     --glow-2:     rgba(22, 121, 79, .04);
     --card-shadow:0 1px 4px rgba(28, 25, 22, .05), 0 4px 12px rgba(28, 25, 22, .04);
@@ -85,10 +85,10 @@
   --bad:        #c43636;
   --fridge:     #16794f;
   --freezer:    #1d6fb8;
-  --protein:    #16794f;
-  --carbs:      #a66300;
-  --fat:        #b8532a;
-  --sodium:     #4a6b8a;
+  --protein:    #047857;
+  --carbs:      #b45309;
+  --fat:        #be185d;
+  --sodium:     #0369a1;
   --glow-1:     rgba(184, 92, 30, .07);
   --glow-2:     rgba(22, 121, 79, .04);
   --card-shadow:0 1px 4px rgba(28, 25, 22, .05), 0 4px 12px rgba(28, 25, 22, .04);
@@ -720,6 +720,10 @@ a { color: var(--accent); }
   color: var(--muted);
   margin-top: 1px;
 }
+.macro-cell.is-p { border-color: color-mix(in oklab, var(--protein) 34%, var(--grid)); }
+.macro-cell.is-c { border-color: color-mix(in oklab, var(--carbs) 34%, var(--grid)); }
+.macro-cell.is-f { border-color: color-mix(in oklab, var(--fat) 34%, var(--grid)); }
+.macro-cell.is-na { border-color: color-mix(in oklab, var(--sodium) 34%, var(--grid)); }
 .macro-cell.is-p strong { color: var(--protein); }
 .macro-cell.is-c strong { color: var(--carbs); }
 .macro-cell.is-f strong { color: var(--fat); }
@@ -727,7 +731,7 @@ a { color: var(--accent); }
 
 .macro-ratio {
   display: flex;
-  height: 3.5px;
+  height: 5px;
   border-radius: 999px;
   overflow: hidden;
   gap: 2px;
