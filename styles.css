@@ -193,36 +193,41 @@ a { color: var(--accent); }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid var(--edge);
   background: var(--surface);
-  color: var(--muted);
+  color: var(--ink-2);
   font-family: var(--mono);
   font-size: 11px;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: border-color .15s ease, color .15s ease;
+  transition: border-color .15s ease, color .15s ease, background-color .15s ease;
 }
-.sync-pill::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--good);
-  flex: none;
+.sync-ico {
+  width: 13px;
+  height: 13px;
+  color: var(--good);
+  vertical-align: 0;
 }
-.sync-pill:hover { border-color: var(--rule); color: var(--ink); }
+@keyframes mise-spin {
+  to { transform: rotate(360deg); }
+}
+.sync-pill:hover { border-color: var(--rule); background: var(--raised); color: var(--ink); }
 .sync-pill[data-state="saving"] {
   border-color: color-mix(in oklab, var(--accent) 55%, var(--edge));
   color: var(--accent);
 }
-.sync-pill[data-state="saving"]::before { background: var(--accent); }
+.sync-pill[data-state="saving"] .sync-ico {
+  color: var(--accent);
+  animation: mise-spin .9s linear infinite;
+}
 .sync-pill[data-state="error"] {
   border-color: color-mix(in oklab, var(--bad) 60%, var(--edge));
   color: var(--bad);
 }
-.sync-pill[data-state="error"]::before { background: var(--bad); }
+.sync-pill[data-state="error"] .sync-ico { color: var(--bad); }
 
 .topbar-spacer { flex: 1 1 auto; min-width: 4px; }
 
@@ -1396,7 +1401,7 @@ footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
+  * { transition: none !important; animation: none !important; }
 }
 @media (forced-colors: active) {
   .meal-card, .pantry-row, .ws-tab, .workspace-panel, dialog.modal { border: 1px solid CanvasText; }

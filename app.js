@@ -376,7 +376,9 @@
   function setSyncPill(mode, label) {
     const pill = $("sync-btn");
     pill.dataset.state = mode;
-    pill.textContent = label;
+    const lbl = $("sync-label");
+    if (lbl) lbl.textContent = label;
+    else pill.textContent = label;
   }
 
   function updateFooterStamp() {
@@ -402,7 +404,7 @@
       state.baseData = JSON.parse(JSON.stringify(res.data));
       state.dirty = false;
       state.lastSyncMs = Date.now();
-      setSyncPill("synced", "Synced");
+      setSyncPill("synced", "Sync");
       renderAll();
       if (!silent) showToast("Refreshed from GitHub");
     } catch (err) {
@@ -449,7 +451,7 @@
           state.sha = newSha;
           state.dirty = false;
           state.lastSyncMs = Date.now();
-          setSyncPill("synced", "Synced");
+          setSyncPill("synced", "Sync");
           showToast("Merged update from another device");
           return;
         }
@@ -465,7 +467,7 @@
       if (changedDuringFlight) {
         setSyncPill("saving", "Saving…");
       } else {
-        setSyncPill("synced", "Synced");
+        setSyncPill("synced", "Sync");
       }
       updateFooterStamp();
     } catch (err) {
@@ -526,7 +528,7 @@
     if ($("pin-dialog").open) $("pin-dialog").close();
     if ($("setup-dialog").open) $("setup-dialog").close();
     document.body.classList.remove("locked");
-    setSyncPill("synced", "Synced");
+    setSyncPill("synced", "Sync");
     renderAll();
   }
 
