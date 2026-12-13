@@ -219,16 +219,98 @@
     };
   }
 
+  const DEFAULT_PRODUCE_SHELF_LIFE_DAYS = 7;
+
+  // Ordered specific-first so e.g. "spring onion" matches 7d before "onion" (30d).
+  const PRODUCE_SHELF_LIFE_RULES = [
+    { days: 3, keys: ["strawberr", "raspberr", "blackberr", "sprout"] },
+    { days: 4, keys: ["spinach", "lettuce", "arugula", "salad", "cilantro", "parsley", "basil", "mint", "dill", "herb", "mushroom", "avocado"] },
+    { days: 5, keys: ["banana", "pineapple", "sapote", "mango", "papaya", "peach", "plum", "pear", "nectarine", "fig", "longan", "lychee", "grape", "tomato", "cucumber", "broccoli", "cauliflower", "zucchini", "eggplant", "okra", "asparagus", "green bean"] },
+    { days: 7, keys: ["blueberr", "spring onion", "scallion", "green chili", "chili", "bell pepper", "pepper", "capsicum", "celery", "radish", "leek", "lime"] },
+    { days: 14, keys: ["cabbage", "lemon", "orange", "mandarin", "kinnow", "tangerine", "clementine", "grapefruit", "apple", "carrot", "beet", "ginger"] },
+    { days: 21, keys: ["sweet potato", "potato", "yam", "squash", "pumpkin"] },
+    { days: 30, keys: ["onion", "shallot", "garlic"] },
+  ];
+
+  function produceShelfLifeDays(name) {
+    const lower = String(name || "").trim().toLowerCase();
+    for (const rule of PRODUCE_SHELF_LIFE_RULES) {
+      for (const key of rule.keys) {
+        if (lower.includes(key)) return rule.days;
+      }
+    }
+    return DEFAULT_PRODUCE_SHELF_LIFE_DAYS;
+  }
+
+  function produceFreshness(item, todayIso) {
+    if (!item || item.category !== "Fresh Produce" || item.status === "out") return null;
+    const today = todayIso || todayIsoDate();
+    const todayMs = parseIsoDayUtcMs(today);
+    if (todayMs === null) return null;
+
+    const fallbackAdded =
+      typeof item.updatedAt === "string" && /^\d{4}-\d{2}-\d{2}/.test(item.updatedAt)
+        ? item.updatedAt.slice(0, 10)
+        : today;
+    const addedDate =
+      typeof item.addedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.addedDate)
+        ? item.addedDate
+        : fallbackAdded;
+    const addedMs = parseIsoDayUtcMs(addedDate) ?? todayMs;
+    const shelfLifeDays = produceShelfLifeDays(item.name);
+    const customBestMs = parseIsoDayUtcMs(item.bestBefore);
+    const bestBeforeMs = customBestMs !== null ? customBestMs : addedMs + shelfLifeDays * 86400000;
+    const bestBefore = utcMsToIsoDay(bestBeforeMs);
+    const daysLeft = Math.round((bestBeforeMs - todayMs) / 86400000);
+
+    let label;
+    let level = "fresh";
+    if (daysLeft < 0) {
+      label = `Past by ${Math.abs(daysLeft)}d`;
+      level = "stale";
+    } else if (daysLeft === 0) {
+      label = "Use today";
+      level = "warn";
+    } else if (daysLeft <= 2) {
+      label = `${daysLeft}d left`;
+      level = "warn";
+    } else if (daysLeft < 14) {
+      label = `${daysLeft}d left`;
+    } else {
+      label = `~${Math.round(daysLeft / 7)} wk left`;
+    }
+
+    return {
+      daysLeft,
+      bestBefore,
+      addedDate,
+      shelfLifeDays,
+      isEstimated: customBestMs === null,
+      label,
+      level,
+    };
+  }
+
   function normalizePantryItem(raw, categories, fallbackIso) {
     const status = STOCK_STATES.includes(raw && raw.status) ? raw.status : "in_stock";
     const cat = String((raw && raw.category) || "").trim();
     const category = cat && categories.includes(cat) ? cat : (cat || "Other");
+    const addedDate =
+      raw && typeof raw.addedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.addedDate)
+        ? raw.addedDate
+        : null;
+    const bestBefore =
+      raw && typeof raw.bestBefore === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.bestBefore)
+        ? raw.bestBefore
+        : null;
     return {
       id: (raw && typeof raw.id === "string" && raw.id) || makeId("p"),
       name: String((raw && raw.name) || "").trim(),
       category,
       status,
       notes: String((raw && raw.notes) || "").trim(),
+      addedDate,
+      bestBefore,
       updatedAt: (raw && typeof raw.updatedAt === "string" && raw.updatedAt) || fallbackIso,
     };
   }
@@ -508,6 +590,23 @@
 
     const idx = itemInput.id ? next.pantry.findIndex((p) => p.id === itemInput.id) : -1;
     const prev = idx !== -1 ? next.pantry[idx] : null;
+    const isProduce = category === "Fresh Produce";
+    const todayDay = ts.slice(0, 10);
+    const addedDate =
+      itemInput.addedDate !== undefined
+        ? itemInput.addedDate
+        : isProduce
+        ? (prev && prev.addedDate) || todayDay
+        : prev
+        ? prev.addedDate
+        : null;
+    const bestBefore =
+      itemInput.bestBefore !== undefined
+        ? itemInput.bestBefore
+        : isProduce && prev
+        ? prev.bestBefore
+        : null;
+
     const item = normalizePantryItem(
       {
         id: prev ? prev.id : makeId("p"),
@@ -515,6 +614,8 @@
         category,
         status: itemInput.status || (prev ? prev.status : "in_stock"),
         notes: itemInput.notes !== undefined ? itemInput.notes : (prev ? prev.notes : ""),
+        addedDate: isProduce ? addedDate : null,
+        bestBefore: isProduce ? bestBefore : null,
         updatedAt: ts,
       },
       next.categories,
@@ -534,7 +635,12 @@
     const next = cloneData(data);
     const item = next.pantry.find((p) => p.id === id);
     if (!item) return { data: next, item: null };
+    const prevStatus = item.status;
     item.status = cyclePantryStatus(item.status);
+    if (item.category === "Fresh Produce" && prevStatus === "out" && item.status === "in_stock") {
+      item.addedDate = ts.slice(0, 10);
+      item.bestBefore = null;
+    }
     item.updatedAt = ts;
     next.updatedAt = ts;
     return { data: next, item };
@@ -587,6 +693,10 @@
       if (existing) {
         if (existing.status === "out") {
           existing.status = "in_stock";
+          if (existing.category === "Fresh Produce") {
+            existing.addedDate = ts.slice(0, 10);
+            existing.bestBefore = null;
+          }
           existing.updatedAt = ts;
           restockedCount++;
         } else {
@@ -599,6 +709,8 @@
           category: cat,
           status: "in_stock",
           notes: "",
+          addedDate: cat === "Fresh Produce" ? ts.slice(0, 10) : null,
+          bestBefore: null,
           updatedAt: ts,
         });
         addedCount++;
@@ -609,12 +721,13 @@
     return { data: next, addedCount, restockedCount, skippedCount };
   }
 
-  function filterPantry(items, opts, categoriesOrder) {
+  function filterPantry(items, opts, categoriesOrder, todayIso) {
     const o = opts || {};
     const q = String(o.query || "").trim().toLowerCase();
     const category = o.category || "all";
     const lowOnly = Boolean(o.lowOnly);
     const order = Array.isArray(categoriesOrder) ? categoriesOrder : DEFAULT_CATEGORIES;
+    const today = todayIso || todayIsoDate();
 
     const filtered = (items || []).filter((item) => {
       if (category !== "all" && item.category !== category) return false;
@@ -634,6 +747,16 @@
     return filtered.sort((a, b) => {
       const ci = catIndex(a.category) - catIndex(b.category);
       if (ci !== 0) return ci;
+      if (a.category === "Fresh Produce") {
+        const aOut = a.status === "out" ? 1 : 0;
+        const bOut = b.status === "out" ? 1 : 0;
+        if (aOut !== bOut) return aOut - bOut;
+        if (!aOut && !bOut) {
+          const fa = produceFreshness(a, today);
+          const fb = produceFreshness(b, today);
+          if (fa && fb && fa.daysLeft !== fb.daysLeft) return fa.daysLeft - fb.daysLeft;
+        }
+      }
       return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
     });
   }
@@ -691,22 +814,41 @@
     const cats = normalizeCategories(data.categories);
     const inStockByCat = new Map();
     const lowItems = [];
+    const formatPantryLabel = (item) => {
+      if (item.category === "Fresh Produce") {
+        const pf = produceFreshness(item, today);
+        if (pf && (pf.daysLeft <= 7 || pf.level !== "fresh")) {
+          return `${item.name} (${pf.label})`;
+        }
+      }
+      return item.name;
+    };
+
     for (const item of data.pantry || []) {
       if (item.status === "in_stock") {
         if (!inStockByCat.has(item.category)) inStockByCat.set(item.category, []);
-        inStockByCat.get(item.category).push(item.name);
+        inStockByCat.get(item.category).push(item);
       } else if (item.status === "low") {
-        lowItems.push(item.name);
+        lowItems.push(formatPantryLabel(item));
       }
     }
 
     const orderedCats = [...cats, ...[...inStockByCat.keys()].filter((c) => !cats.includes(c))];
     const stockLines = [];
     for (const c of orderedCats) {
-      const names = inStockByCat.get(c);
-      if (names && names.length) {
-        names.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
-        stockLines.push(`- ${c}: ${names.join(", ")}`);
+      const catItems = inStockByCat.get(c);
+      if (catItems && catItems.length) {
+        if (c === "Fresh Produce") {
+          catItems.sort((a, b) => {
+            const fa = produceFreshness(a, today);
+            const fb = produceFreshness(b, today);
+            const d = (fa ? fa.daysLeft : 999) - (fb ? fb.daysLeft : 999);
+            return d !== 0 ? d : a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+          });
+        } else {
+          catItems.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+        }
+        stockLines.push(`- ${c}: ${catItems.map(formatPantryLabel).join(", ")}`);
       }
     }
 
@@ -960,6 +1102,8 @@
     divideBatchMacros,
     formatMacroBar,
     mealFreshness,
+    produceShelfLifeDays,
+    produceFreshness,
     createEmptyData,
     normalizeData,
     upsertMeal,

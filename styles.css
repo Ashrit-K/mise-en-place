@@ -314,135 +314,241 @@ a { color: var(--accent); }
   color: var(--ink);
 }
 
-/* ---------- Summary KPI Strip ---------- */
-.summary-strip {
+/* ---------- 2-Card Workspace Switcher (Prepped Meals vs. Pantry) ---------- */
+.workspace-switcher {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
 }
-@media (max-width: 639px) {
-  .summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 580px) {
+  .workspace-switcher { gap: 8px; margin-bottom: 16px; }
 }
 
-.kpi-btn {
+.ws-tab {
   position: relative;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 13px 15px;
-  min-height: 70px;
-  background: var(--surface);
-  border: 1px solid var(--edge);
-  border-radius: 14px;
-  box-shadow: var(--card-shadow);
-  color: var(--ink);
+  align-items: flex-start;
+  gap: 7px;
+  padding: 16px 18px;
+  background: color-mix(in oklab, var(--surface) 58%, var(--page));
+  border: 1px solid var(--grid);
+  border-radius: 16px;
+  color: var(--muted);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color .16s ease, transform .14s ease, box-shadow .16s ease;
+  transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .14s ease, color .16s ease;
 }
-.kpi-btn::before {
+@media (max-width: 580px) {
+  .ws-tab { padding: 13px 13px; gap: 5px; }
+}
+.ws-tab::before {
   content: "";
   position: absolute;
   inset-inline: 0;
   inset-block-start: 0;
-  height: 2.5px;
-  background: var(--edge);
+  height: 3.5px;
+  background: transparent;
+  transition: background-color .16s ease;
 }
-.kpi-btn[data-jump="fridge"]::before { background: var(--fridge); }
-.kpi-btn[data-jump="freezer"]::before { background: var(--freezer); }
-.kpi-btn[data-jump="pantry"]::before { background: var(--accent); }
-.kpi-btn[data-jump="low"]::before { background: var(--warn); }
-
-.kpi-btn:hover {
+.ws-tab:hover {
+  background: var(--surface);
+  border-color: var(--edge);
+  color: var(--ink-2);
+}
+.ws-tab[aria-selected="true"] {
+  background: var(--surface);
   border-color: var(--rule);
-  transform: translateY(-1px);
+  color: var(--ink);
   box-shadow: var(--card-hover);
 }
-.kpi-top {
+.ws-tab[data-section="meals"][aria-selected="true"] {
+  border-color: color-mix(in oklab, var(--accent) 55%, var(--edge));
+}
+.ws-tab[data-section="meals"][aria-selected="true"]::before { background: var(--accent); }
+.ws-tab[data-section="pantry"][aria-selected="true"] {
+  border-color: color-mix(in oklab, var(--good) 52%, var(--edge));
+}
+.ws-tab[data-section="pantry"][aria-selected="true"]::before { background: var(--good); }
+
+.ws-tab-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
 }
-.kpi-label {
-  font-family: var(--mono);
-  font-size: 10.5px;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: var(--muted);
-  font-weight: 600;
-}
-.kpi-ico { color: var(--muted); opacity: .85; }
-.kpi-btn[data-jump="fridge"] .kpi-ico { color: var(--fridge); }
-.kpi-btn[data-jump="freezer"] .kpi-ico { color: var(--freezer); }
-.kpi-btn[data-jump="pantry"] .kpi-ico { color: var(--accent); }
-.kpi-btn[data-jump="low"] .kpi-ico { color: var(--warn); }
-
-.kpi-val {
-  font-family: var(--serif);
-  font-size: 26px;
-  line-height: 1.05;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-.kpi-val.fridge { color: var(--fridge); }
-.kpi-val.freezer { color: var(--freezer); }
-.kpi-val.warn { color: var(--warn); }
-
-/* ---------- Primary Segmented Tab Bar ---------- */
-.tablist {
-  display: inline-grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-  margin-bottom: 18px;
-  width: min(380px, 100%);
-  background: var(--raised);
-  border: 1px solid var(--edge);
-  border-radius: 13px;
-}
-.tablist [role="tab"] {
+.ws-tab-title {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 6px 14px;
+  font-family: var(--serif);
+  font-size: clamp(17px, 2.6vw, 21px);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: inherit;
+}
+.ws-ico { width: 18px; height: 18px; }
+.ws-tab[data-section="meals"][aria-selected="true"] .ws-ico { color: var(--accent); }
+.ws-tab[data-section="pantry"][aria-selected="true"] .ws-ico { color: var(--good); }
+
+.ws-active-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 9px;
+  flex: none;
+}
+.ws-tab[data-section="meals"][aria-selected="true"] .ws-active-dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 24%, transparent);
+}
+.ws-tab[data-section="pantry"][aria-selected="true"] .ws-active-dot {
+  background: var(--good);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--good) 24%, transparent);
+}
+
+.ws-tab-sub {
+  font-size: 12.5px;
   color: var(--muted);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
+  line-height: 1.35;
 }
-@media (pointer: coarse) {
-  .tablist [role="tab"] { min-height: 44px; }
+@media (max-width: 580px) {
+  .ws-tab-sub { display: none; }
 }
-.tablist [role="tab"]:hover { color: var(--ink); }
-.tablist [role="tab"][aria-selected="true"] {
-  background: var(--surface);
-  color: var(--ink);
-  border-color: var(--edge);
-  box-shadow: var(--card-shadow);
+
+.ws-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 2px;
 }
-.tab-chip {
-  font-family: var(--mono);
-  font-size: 11px;
-  padding: 1px 7px;
+.ws-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
   border-radius: 999px;
   background: var(--raised);
+  border: 1px solid var(--grid);
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ws-pill b { font-weight: 700; color: var(--ink-2); }
+.ws-pill.fridge b { color: var(--fridge); }
+.ws-pill.freezer b { color: var(--freezer); }
+.ws-pill.good b { color: var(--good); }
+.ws-pill.warn b { color: var(--warn); }
+.ws-pill.produce b { color: var(--protein); }
+
+/* ---------- Delineated Workspace Panel Container ---------- */
+.workspace-panel {
+  background: color-mix(in oklab, var(--surface) 46%, var(--page));
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: var(--card-shadow);
+}
+.workspace-panel[hidden] { display: none; }
+
+.workspace-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 18px 20px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--edge);
+}
+.workspace-panel[data-section="meals"] .workspace-head {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 8%, var(--surface)), var(--surface));
+}
+.workspace-panel[data-section="pantry"] .workspace-head {
+  background: linear-gradient(180deg, color-mix(in oklab, var(--good) 7%, var(--surface)), var(--surface));
+}
+.workspace-title-group h2 {
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.workspace-sub {
+  margin: 2px 0 0;
+  font-size: 13px;
   color: var(--muted);
 }
-.tablist [role="tab"][aria-selected="true"] .tab-chip {
-  background: color-mix(in oklab, var(--accent) 18%, var(--surface));
+.workspace-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.workspace-body {
+  padding: 18px 20px 22px;
+}
+@media (max-width: 580px) {
+  .workspace-head { padding: 15px 14px 13px; }
+  .workspace-body { padding: 14px 14px 18px; }
+}
+
+/* Meals grouped subsections when All Active is chosen */
+.meals-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.meals-subhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--edge);
+}
+.meals-subhead h3 {
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 700;
   color: var(--ink);
+}
+
+/* Fresh Produce inline shelf-life pill on pantry rows */
+.pantry-name-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.produce-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  border: 1px solid var(--edge);
+  background: var(--raised);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.produce-badge.warn {
+  color: var(--warn);
+  border-color: color-mix(in oklab, var(--warn) 50%, var(--edge));
+  background: color-mix(in oklab, var(--warn) 14%, var(--surface));
+}
+.produce-badge.stale {
+  color: var(--bad);
+  border-color: color-mix(in oklab, var(--bad) 55%, var(--edge));
+  background: color-mix(in oklab, var(--bad) 14%, var(--surface));
 }
 
 /* ---------- Toolbar & Filter Chips ---------- */
@@ -1293,6 +1399,6 @@ footer {
   * { transition: none !important; }
 }
 @media (forced-colors: active) {
-  .meal-card, .pantry-row, .kpi-btn, dialog.modal { border: 1px solid CanvasText; }
-  .tablist [role="tab"][aria-selected="true"] { border: 2px solid Highlight; }
+  .meal-card, .pantry-row, .ws-tab, .workspace-panel, dialog.modal { border: 1px solid CanvasText; }
+  .ws-tab[aria-selected="true"] { border: 2px solid Highlight; }
 }

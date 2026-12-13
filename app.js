@@ -796,7 +796,7 @@
     showToast(ok ? "Copied kitchen inventory for AI" : "Could not access clipboard");
   });
 
-  // ---------- Tabs & KPI Shortcuts ----------
+  // ---------- Workspace Tabs & Summary Counts ----------
 
   function selectTab(tab) {
     state.activeTab = tab;
@@ -810,29 +810,6 @@
   $("tab-meals").addEventListener("click", () => selectTab("meals"));
   $("tab-pantry").addEventListener("click", () => selectTab("pantry"));
 
-  for (const btn of document.querySelectorAll(".kpi-btn[data-jump]")) {
-    btn.addEventListener("click", () => {
-      const target = btn.dataset.jump;
-      if (target === "fridge" || target === "freezer") {
-        state.mealFilter = target;
-        selectTab("meals");
-        renderMeals();
-      } else if (target === "pantry") {
-        state.pantryLowOnly = false;
-        state.pantryCategory = "all";
-        selectTab("pantry");
-        renderPantry();
-      } else if (target === "low") {
-        state.pantryLowOnly = true;
-        state.pantryCategory = "all";
-        selectTab("pantry");
-        renderPantry();
-      }
-    });
-  }
-
-  // ---------- Render Summary & Counts ----------
-
   function renderSummary() {
     const meals = state.data.meals || [];
     const past = state.data.pastMeals || [];
@@ -842,14 +819,15 @@
     const freezerCount = meals.filter((m) => m.storage === "freezer").length;
     const inStockCount = pantry.filter((p) => p.status === "in_stock").length;
     const lowOutCount = pantry.filter((p) => p.status === "low" || p.status === "out").length;
+    const produceCount = pantry.filter((p) => p.category === "Fresh Produce" && p.status !== "out").length;
 
-    $("kpi-fridge").textContent = String(fridgeCount);
-    $("kpi-freezer").textContent = String(freezerCount);
-    $("kpi-instock").textContent = String(inStockCount);
-    $("kpi-low").textContent = String(lowOutCount);
+    $("ws-fridge").textContent = String(fridgeCount);
+    $("ws-freezer").textContent = String(freezerCount);
+    $("ws-past").textContent = String(past.length);
 
-    $("chip-meals").textContent = String(meals.length);
-    $("chip-pantry").textContent = String(pantry.length);
+    $("ws-instock").textContent = String(inStockCount);
+    $("ws-low").textContent = String(lowOutCount);
+    $("ws-produce").textContent = String(produceCount);
 
     $("cnt-fridge").textContent = String(fridgeCount);
     $("cnt-freezer").textContent = String(freezerCount);
@@ -922,6 +900,7 @@
 
     const host = $("meals-list");
     host.textContent = "";
+    host.className = "meals-grid";
     const today = Core.todayIsoDate();
 
     if (state.mealFilter === "past") {
@@ -1028,11 +1007,13 @@
       return;
     }
 
-    for (const meal of active) {
+    host.className = state.mealFilter === "all" && active.length ? "meals-groups" : "meals-grid";
+
+    const buildActiveCard = (meal) => {
       const fresh = Core.mealFreshness(meal, today);
       const freshClass = fresh.level === "fresh" ? "badge" : `badge ${fresh.level}`;
 
-      const card = el(
+      return el(
         "article",
         { class: "meal-card", dataset: { storage: meal.storage, level: fresh.level } },
         [
@@ -1105,7 +1086,33 @@
           ]),
         ]
       );
-      host.appendChild(card);
+    };
+
+    if (state.mealFilter === "all") {
+      const fridgeItems = active.filter((m) => m.storage === "fridge");
+      const freezerItems = active.filter((m) => m.storage === "freezer");
+      for (const [label, iconName, items] of [
+        ["Fridge", "fridge", fridgeItems],
+        ["Freezer", "freezer", freezerItems],
+      ]) {
+        if (!items.length) continue;
+        const grid = el("div", { class: "meals-grid" }, items.map(buildActiveCard));
+        host.appendChild(
+          el("div", { class: "meals-subgroup" }, [
+            el("div", { class: "meals-subhead" }, [
+              svgIcon(iconName),
+              el("h3", { text: label }),
+              el("span", { class: "pantry-group-count", text: String(items.length) }),
+            ]),
+            grid,
+          ])
+        );
+      }
+      return;
+    }
+
+    for (const meal of active) {
+      host.appendChild(buildActiveCard(meal));
     }
   }
 
@@ -1377,7 +1384,7 @@
     showToast(`Deleted "${name}"`);
   });
 
-  $("meal-form").addEventListener("submit", (e) => {
+  $("meal-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const err = $("meal-error");
     err.textContent = "";
@@ -1392,6 +1399,7 @@
 
     const mode = $("meal-mode").value;
     const storage = getSelectedRadio($("meal-form"), "storage") === "freezer" ? "freezer" : "fridge";
+    const storageLabel = storage === "freezer" ? "Freezer" : "Fridge";
     const portionsLeft = Math.max(1, Math.round(Number($("meal-portions-left").value) || 1));
     const portionsTotal =
       mode === "edit-active"
@@ -1402,6 +1410,38 @@
     const macros = computeEffectiveMealMacros();
     const notes = $("meal-notes").value.trim();
     const recipe = $("meal-recipe").value.trim();
+
+    const confirmOpts =
+      mode === "edit-past"
+        ? {
+            title: "Save template changes?",
+            message: `Save changes to Past Prep template "${name}"?`,
+            okLabel: "Save Template",
+            danger: false,
+          }
+        : mode === "restock"
+        ? {
+            title: "Restock meal?",
+            message: `Add "${name}" (${portionsLeft} ${portionsLeft === 1 ? "portion" : "portions"} in ${storageLabel}) to active meals?`,
+            okLabel: "Add to Kitchen",
+            danger: false,
+          }
+        : mode === "edit-active"
+        ? {
+            title: "Save meal changes?",
+            message: `Save changes to "${name}" (${portionsLeft} ${portionsLeft === 1 ? "portion" : "portions"} left in ${storageLabel})?`,
+            okLabel: "Save Changes",
+            danger: false,
+          }
+        : {
+            title: "Add prepped meal?",
+            message: `Add "${name}" (${portionsLeft} ${portionsLeft === 1 ? "portion" : "portions"} in ${storageLabel})?`,
+            okLabel: "Save Meal",
+            danger: false,
+          };
+
+    const ok = await askConfirm(confirmOpts);
+    if (!ok) return;
 
     if (mode === "edit-past") {
       const res = Core.upsertPastMeal(state.data, {
@@ -1612,6 +1652,7 @@
 
     const host = $("pantry-list");
     host.textContent = "";
+    const today = Core.todayIsoDate();
     const filtered = Core.filterPantry(
       state.data.pantry || [],
       {
@@ -1619,7 +1660,8 @@
         category: state.pantryCategory,
         lowOnly: state.pantryLowOnly,
       },
-      state.data.categories
+      state.data.categories,
+      today
     );
 
     if (!filtered.length) {
@@ -1662,9 +1704,20 @@
     for (const [catName, items] of grouped.entries()) {
       const grid = el("div", { class: "pantry-grid" });
       for (const item of items) {
+        const pf = item.category === "Fresh Produce" ? Core.produceFreshness(item, today) : null;
+        const badgeCls = pf ? (pf.level === "fresh" ? "produce-badge" : `produce-badge ${pf.level}`) : "";
+        const badgeTitle = pf
+          ? pf.isEstimated
+            ? `Added ${pf.addedDate} · Est. best by ${pf.bestBefore} (${pf.shelfLifeDays}d guideline)`
+            : `Added ${pf.addedDate} · Best by ${pf.bestBefore}`
+          : "";
+
         const row = el("div", { class: "pantry-row", dataset: { status: item.status } }, [
           el("div", { class: "pantry-info" }, [
-            el("div", { class: "pantry-name", text: item.name }),
+            el("div", { class: "pantry-name-row" }, [
+              el("div", { class: "pantry-name", text: item.name }),
+              pf ? el("span", { class: badgeCls, text: pf.label, title: badgeTitle }) : null,
+            ]),
             item.notes ? el("div", { class: "pantry-meta", text: item.notes }) : null,
           ]),
           el("button", {
@@ -1673,7 +1726,15 @@
             dataset: { status: item.status },
             "aria-label": `${item.name} is ${STATUS_LABELS[item.status]}. Tap to cycle status.`,
             text: STATUS_LABELS[item.status],
-            onclick: () => {
+            onclick: async () => {
+              const nextStatus = Core.cyclePantryStatus(item.status);
+              const ok = await askConfirm({
+                title: "Update stock status?",
+                message: `Change "${item.name}" from ${STATUS_LABELS[item.status]} to ${STATUS_LABELS[nextStatus]}?`,
+                okLabel: "Update Status",
+                danger: false,
+              });
+              if (!ok) return;
               const res = Core.togglePantryItemStatus(state.data, item.id);
               commitChange(res.data);
             },
@@ -1707,6 +1768,16 @@
 
   // ---------- Pantry Add / Edit Dialog ----------
 
+  function syncProduceDialogFields() {
+    const isProduce = $("pantry-category").value === "Fresh Produce";
+    $("pantry-produce-fields").hidden = !isProduce;
+    if (!isProduce) return;
+    const name = $("pantry-name").value.trim();
+    const days = Core.produceShelfLifeDays(name);
+    const label = name ? `for "${name}"` : "default";
+    $("pantry-shelf-hint").textContent = `Auto shelf-life guideline (${label}): ${days} days from Added Date unless Best Before is set.`;
+  }
+
   function openPantryDialog(item) {
     populateCategorySelects();
     const form = $("pantry-form");
@@ -1724,18 +1795,23 @@
       ? state.pantryCategory
       : "Spices";
     setSelectedRadio(form, "status", item ? item.status : "in_stock");
+    $("pantry-added-date").value = (item && item.addedDate) || Core.todayIsoDate();
+    $("pantry-best-before").value = (item && item.bestBefore) || "";
     $("pantry-notes").value = item ? item.notes || "" : "";
 
+    syncProduceDialogFields();
     $("pantry-dialog").showModal();
   }
 
   $("add-pantry-btn").addEventListener("click", () => openPantryDialog(null));
   $("pantry-close-x").addEventListener("click", () => $("pantry-dialog").close());
   $("pantry-cancel-btn").addEventListener("click", () => $("pantry-dialog").close());
+  $("pantry-category").addEventListener("change", syncProduceDialogFields);
 
   $("pantry-name").addEventListener("input", () => {
     $("pantry-name").removeAttribute("aria-invalid");
     $("pantry-error").textContent = "";
+    syncProduceDialogFields();
   });
 
   $("pantry-delete-btn").addEventListener("click", async () => {
@@ -1753,7 +1829,7 @@
     showToast(`Deleted "${name}"`);
   });
 
-  $("pantry-form").addEventListener("submit", (e) => {
+  $("pantry-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const name = $("pantry-name").value.trim();
     if (!name) {
@@ -1766,7 +1842,19 @@
     const category = $("pantry-category").value || "Spices";
     const status = getSelectedRadio($("pantry-form"), "status") || "in_stock";
     const notes = $("pantry-notes").value.trim();
-    const res = Core.upsertPantryItem(state.data, { id, name, category, status, notes });
+    const isProduce = category === "Fresh Produce";
+    const addedDate = isProduce ? $("pantry-added-date").value || Core.todayIsoDate() : null;
+    const bestBefore = isProduce ? $("pantry-best-before").value || null : null;
+
+    const ok = await askConfirm({
+      title: id ? "Save ingredient changes?" : "Add ingredient?",
+      message: id ? `Save changes to "${name}"?` : `Add "${name}" to ${category}?`,
+      okLabel: id ? "Save Changes" : "Add Ingredient",
+      danger: false,
+    });
+    if (!ok) return;
+
+    const res = Core.upsertPantryItem(state.data, { id, name, category, status, notes, addedDate, bestBefore });
     $("pantry-dialog").close();
     commitChange(res.data);
     showToast(id ? `Updated "${name}"` : `Added "${name}"`);
@@ -1796,7 +1884,7 @@
     updateBulkPreview();
   });
 
-  $("bulk-form").addEventListener("submit", (e) => {
+  $("bulk-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const raw = $("bulk-text").value;
     const names = Core.parseBulkNames(raw);
@@ -1806,6 +1894,14 @@
       return;
     }
     const cat = $("bulk-category").value || "Spices";
+    const ok = await askConfirm({
+      title: "Bulk add ingredients?",
+      message: `Add ${names.length} ${names.length === 1 ? "ingredient" : "ingredients"} to ${cat}?`,
+      okLabel: "Add Items",
+      danger: false,
+    });
+    if (!ok) return;
+
     const res = Core.bulkAddPantryItems(state.data, raw, cat);
     $("bulk-dialog").close();
     if (res.addedCount > 0 || res.restockedCount > 0) {

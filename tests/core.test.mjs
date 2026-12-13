@@ -264,3 +264,42 @@ test("QR encoder generates valid matrices & SVG across V2, V7, and real ~320-cha
   assert.ok(pairQr.svg.startsWith("<svg "));
   assert.ok(pairQr.svg.includes("<path d="));
 });
+
+test("Fresh Produce shelf-life guidelines, restock reset, sorting, and AI export", () => {
+  assert.equal(Core.produceShelfLifeDays("Robusta Bananas"), 5);
+  assert.equal(Core.produceShelfLifeDays("Spring Onions"), 7);
+  assert.equal(Core.produceShelfLifeDays("Onions"), 30);
+  assert.equal(Core.produceShelfLifeDays("White Potatoes"), 21);
+  assert.equal(Core.produceShelfLifeDays("Mystery Exotic Fruit"), 7);
+
+  let d = Core.createEmptyData("2026-12-13T08:00:00.000Z");
+  d = Core.upsertPantryItem(d, { name: "Onions", category: "Fresh Produce", addedDate: "2026-12-13" }, "2026-12-13T08:00:00.000Z").data;
+  d = Core.upsertPantryItem(d, { name: "Robusta Bananas", category: "Fresh Produce", addedDate: "2026-12-10" }, "2026-12-13T08:00:00.000Z").data;
+  d = Core.upsertPantryItem(d, { name: "Spinach", category: "Fresh Produce", addedDate: "2026-12-08" }, "2026-12-13T08:00:00.000Z").data;
+
+  // Sorting inside Fresh Produce puts soonest-expiring first (Spinach past 1d -> Bananas 2d left -> Onions ~4 wk left)
+  const sorted = Core.filterPantry(d.pantry, { category: "Fresh Produce" }, d.categories, "2026-12-13");
+  assert.deepEqual(sorted.map((x) => x.name), ["Spinach", "Robusta Bananas", "Onions"]);
+
+  const fSpinach = Core.produceFreshness(sorted[0], "2026-12-13");
+  assert.equal(fSpinach.label, "Past by 1d");
+  assert.equal(fSpinach.level, "stale");
+
+  const fBananas = Core.produceFreshness(sorted[1], "2026-12-13");
+  assert.equal(fBananas.label, "2d left");
+  assert.equal(fBananas.level, "warn");
+
+  // Marking out hides freshness; cycling back to in_stock resets addedDate to today
+  const bananaId = sorted[1].id;
+  d = Core.togglePantryItemStatus(d, bananaId, "2026-12-13T09:00:00.000Z").data; // low
+  d = Core.togglePantryItemStatus(d, bananaId, "2026-12-13T09:01:00.000Z").data; // out
+  assert.equal(Core.produceFreshness(d.pantry.find((x) => x.id === bananaId), "2026-12-13"), null);
+  d = Core.togglePantryItemStatus(d, bananaId, "2026-12-14T09:00:00.000Z").data; // in_stock -> reset addedDate
+  const restockedBanana = d.pantry.find((x) => x.id === bananaId);
+  assert.equal(restockedBanana.addedDate, "2026-12-14");
+  assert.equal(Core.produceFreshness(restockedBanana, "2026-12-14").label, "5d left");
+
+  // AI export annotates perishable produce (<= 7d left)
+  const aiText = Core.formatForAI(d, "2026-12-14");
+  assert.match(aiText, /Fresh Produce: Spinach \(Past by 2d\), Robusta Bananas \(5d left\), Onions/);
+});
