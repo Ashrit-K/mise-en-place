@@ -45,24 +45,14 @@
     return Math.round(n * 10) / 10;
   }
 
-  function formatMacroNum(n) {
-    const r = round1(n);
-    return Number.isInteger(r) ? String(r) : r.toFixed(1);
-  }
-
   function normalizeMacros(raw) {
     const src = raw && typeof raw === "object" ? raw : {};
-    const kcal = parseNullableNumber(src.kcal);
-    const protein = parseNullableNumber(src.protein);
-    const carbs = parseNullableNumber(src.carbs);
-    const fat = parseNullableNumber(src.fat);
-    const sodium = parseNullableNumber(src.sodium);
     return {
-      kcal: kcal === null ? null : Math.round(kcal),
-      protein: protein === null ? null : round1(protein),
-      carbs: carbs === null ? null : round1(carbs),
-      fat: fat === null ? null : round1(fat),
-      sodium: sodium === null ? null : Math.round(sodium),
+      kcal: parseNullableNumber(src.kcal),
+      protein: parseNullableNumber(src.protein),
+      carbs: parseNullableNumber(src.carbs),
+      fat: parseNullableNumber(src.fat),
+      sodium: parseNullableNumber(src.sodium),
     };
   }
 
@@ -101,11 +91,11 @@
   function formatMacroBar(macros) {
     const m = normalizeMacros(macros);
     const parts = [];
-    if (m.kcal !== null) parts.push(`${m.kcal} kcal`);
-    if (m.protein !== null) parts.push(`${formatMacroNum(m.protein)}P`);
-    if (m.carbs !== null) parts.push(`${formatMacroNum(m.carbs)}C`);
-    if (m.fat !== null) parts.push(`${formatMacroNum(m.fat)}F`);
-    if (m.sodium !== null) parts.push(`${m.sodium}mg Na`);
+    if (m.kcal !== null) parts.push(`${Math.round(m.kcal)} kcal`);
+    if (m.protein !== null) parts.push(`${Math.round(m.protein)}P`);
+    if (m.carbs !== null) parts.push(`${Math.round(m.carbs)}C`);
+    if (m.fat !== null) parts.push(`${Math.round(m.fat)}F`);
+    if (m.sodium !== null) parts.push(`${Math.round(m.sodium)}mg Na`);
     return parts.join(" · ");
   }
 

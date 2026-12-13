@@ -44,6 +44,10 @@ test("Macro math: batch division, kcal estimation, and macro bar formatting (0 v
   assert.equal(Core.calcKcalFromMacros({ protein: 38, carbs: 32, fat: 14 }), 406);
   assert.equal(Core.calcKcalFromMacros({ protein: "", carbs: "", fat: "" }), null);
 
+  const exact = Core.normalizeMacros({ kcal: 420.4, protein: 38.45, carbs: 32.12, fat: 13.8, sodium: 679.6 });
+  assert.deepEqual(exact, { kcal: 420.4, protein: 38.45, carbs: 32.12, fat: 13.8, sodium: 679.6 });
+  assert.equal(Core.formatMacroBar(exact), "420 kcal · 38P · 32C · 14F · 680mg Na");
+
   const perPortion = Core.divideBatchMacros(
     { kcal: 2100, protein: 192.5, carbs: 160, fat: 70, sodium: 3400 },
     5
@@ -56,9 +60,10 @@ test("Macro math: batch division, kcal estimation, and macro bar formatting (0 v
     sodium: 680,
   });
 
+  // Display rounds to nearest integer while stored perPortion keeps 38.5
   assert.equal(
     Core.formatMacroBar(perPortion),
-    "420 kcal · 38.5P · 32C · 14F · 680mg Na"
+    "420 kcal · 39P · 32C · 14F · 680mg Na"
   );
 
   // Explicit 0 preserved; null omitted

@@ -848,19 +848,14 @@
     });
   }
 
-  function formatCompactDec(n) {
-    const r = Math.round(n * 10) / 10;
-    return Number.isInteger(r) ? String(r) : r.toFixed(1);
-  }
-
   function buildMacroBlock(rawMacros) {
     const m = Core.normalizeMacros(rawMacros);
     const cells = [];
-    if (m.kcal !== null) cells.push({ val: String(m.kcal), label: "kcal", cls: "" });
-    if (m.protein !== null) cells.push({ val: `${formatCompactDec(m.protein)}g`, label: "Protein", cls: "is-p" });
-    if (m.carbs !== null) cells.push({ val: `${formatCompactDec(m.carbs)}g`, label: "Carbs", cls: "is-c" });
-    if (m.fat !== null) cells.push({ val: `${formatCompactDec(m.fat)}g`, label: "Fat", cls: "is-f" });
-    if (m.sodium !== null) cells.push({ val: `${m.sodium}mg`, label: "Sodium", cls: "is-na" });
+    if (m.kcal !== null) cells.push({ val: String(Math.round(m.kcal)), label: "kcal", cls: "" });
+    if (m.protein !== null) cells.push({ val: `${Math.round(m.protein)}g`, label: "Protein", cls: "is-p" });
+    if (m.carbs !== null) cells.push({ val: `${Math.round(m.carbs)}g`, label: "Carbs", cls: "is-c" });
+    if (m.fat !== null) cells.push({ val: `${Math.round(m.fat)}g`, label: "Fat", cls: "is-f" });
+    if (m.sodium !== null) cells.push({ val: `${Math.round(m.sodium)}mg`, label: "Sodium", cls: "is-na" });
 
     if (!cells.length) {
       return el("div", { class: "macro-bar empty", text: "No macros logged" });
