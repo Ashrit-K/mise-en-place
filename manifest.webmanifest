@@ -4,8 +4,8 @@
   "description": "Private kitchen pantry and prepped meal inventory.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#080b10",
-  "theme_color": "#080b10",
+  "background_color": "#100f0e",
+  "theme_color": "#100f0e",
   "icons": [
     {
       "src": "icon.svg",

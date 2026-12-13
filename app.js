@@ -129,6 +129,47 @@
     return ok;
   }
 
+  // ---------- Safe SVG Icon Helper (zero innerHTML) ----------
+
+  const ICON_PATHS = {
+    sun: ["M12 3v2M12 19v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M3 12h2M19 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41", "circle:12,12,4"],
+    moon: ["M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"],
+    fridge: ["M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z", "M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"],
+    freezer: ["M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"],
+    book: ["M4 19.5A2.5 2.5 0 0 1 6.5 17H20", "M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"],
+    edit: ["M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7", "M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"],
+    check: ["M20 6L9 17l-5-5"],
+    restock: ["M21 12a9 9 0 1 1-2.64-6.36", "M21 3v6h-6"],
+  };
+
+  function svgIcon(name) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "ico");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    for (const def of ICON_PATHS[name] || []) {
+      if (def.startsWith("circle:")) {
+        const [cx, cy, r] = def.slice(7).split(",");
+        const c = document.createElementNS(ns, "circle");
+        c.setAttribute("cx", cx);
+        c.setAttribute("cy", cy);
+        c.setAttribute("r", r);
+        svg.appendChild(c);
+      } else {
+        const p = document.createElementNS(ns, "path");
+        p.setAttribute("d", def);
+        svg.appendChild(p);
+      }
+    }
+    return svg;
+  }
+
   // ---------- Dark / Light Mode Toggle (Modern Web Guidance) ----------
 
   function systemScheme() {
@@ -154,7 +195,9 @@
     if (meta) meta.content = stored || "light dark";
     const active = stored || systemScheme();
     const btn = $("theme-btn");
-    btn.textContent = active === "dark" ? "Light" : "Dark";
+    btn.textContent = "";
+    btn.appendChild(svgIcon(active === "dark" ? "sun" : "moon"));
+    btn.appendChild(el("span", { class: "hide-xs", text: active === "dark" ? "Light" : "Dark" }));
     btn.setAttribute("aria-label", active === "dark" ? "Switch to light theme" : "Switch to dark theme");
   }
 
@@ -825,6 +868,53 @@
     });
   }
 
+  function formatCompactDec(n) {
+    const r = Math.round(n * 10) / 10;
+    return Number.isInteger(r) ? String(r) : r.toFixed(1);
+  }
+
+  function buildMacroBlock(rawMacros) {
+    const m = Core.normalizeMacros(rawMacros);
+    const cells = [];
+    if (m.kcal !== null) cells.push({ val: String(m.kcal), label: "kcal", cls: "" });
+    if (m.protein !== null) cells.push({ val: `${formatCompactDec(m.protein)}g`, label: "Protein", cls: "is-p" });
+    if (m.carbs !== null) cells.push({ val: `${formatCompactDec(m.carbs)}g`, label: "Carbs", cls: "is-c" });
+    if (m.fat !== null) cells.push({ val: `${formatCompactDec(m.fat)}g`, label: "Fat", cls: "is-f" });
+    if (m.sodium !== null) cells.push({ val: `${m.sodium}mg`, label: "Sodium", cls: "is-na" });
+
+    if (!cells.length) {
+      return el("div", { class: "macro-bar empty", text: "No macros logged" });
+    }
+
+    const pCal = (m.protein || 0) * 4;
+    const cCal = (m.carbs || 0) * 4;
+    const fCal = (m.fat || 0) * 9;
+    const totalCal = pCal + cCal + fCal;
+
+    let ratioBar = null;
+    if (totalCal > 0) {
+      ratioBar = el("div", { class: "macro-ratio", "aria-hidden": "true" }, [
+        pCal > 0 ? el("span", { class: "macro-ratio-seg p", style: `flex:${pCal}` }) : null,
+        cCal > 0 ? el("span", { class: "macro-ratio-seg c", style: `flex:${cCal}` }) : null,
+        fCal > 0 ? el("span", { class: "macro-ratio-seg f", style: `flex:${fCal}` }) : null,
+      ]);
+    }
+
+    return el("div", { class: "macro-block" }, [
+      el(
+        "div",
+        { class: "macro-cells" },
+        cells.map((c) =>
+          el("div", { class: c.cls ? `macro-cell ${c.cls}` : "macro-cell" }, [
+            el("strong", { text: c.val }),
+            el("span", { text: c.label }),
+          ])
+        )
+      ),
+      ratioBar,
+    ]);
+  }
+
   function renderMeals() {
     for (const chip of document.querySelectorAll("[data-meal-filter]")) {
       chip.setAttribute("aria-pressed", chip.dataset.mealFilter === state.mealFilter ? "true" : "false");
@@ -852,44 +942,49 @@
       }
 
       for (const pm of list) {
-        const macroStr = Core.formatMacroBar(pm.macros);
-        const card = el("article", { class: "meal-card" }, [
+        const card = el("article", { class: "meal-card", dataset: { storage: pm.defaultStorage } }, [
           el("div", { class: "meal-head" }, [
             el("h3", { class: "meal-title", text: pm.name }),
             el("div", { class: "badges" }, [
-              el("span", {
-                class: `badge ${pm.defaultStorage}`,
-                text: pm.defaultStorage === "freezer" ? "Freezer" : "Fridge",
-              }),
+              el("span", { class: `badge ${pm.defaultStorage}` }, [
+                svgIcon(pm.defaultStorage === "freezer" ? "freezer" : "fridge"),
+                pm.defaultStorage === "freezer" ? "Freezer" : "Fridge",
+              ]),
               el("span", { class: "badge", text: `Last ${pm.lastPrepped}` }),
             ]),
           ]),
-          el("div", {
-            class: macroStr ? "macro-bar" : "macro-bar empty",
-            text: macroStr || "No macros logged",
-          }),
+          buildMacroBlock(pm.macros),
           pm.notes ? el("p", { class: "meal-note", text: pm.notes }) : null,
           el("div", { class: "meal-actions" }, [
-            el("button", {
-              class: "btn btn-compact btn-primary",
-              type: "button",
-              text: `Restock (${pm.defaultPortions})`,
-              onclick: () => openMealDialog("restock", pm),
-            }),
+            el(
+              "button",
+              {
+                class: "btn btn-compact btn-primary",
+                type: "button",
+                onclick: () => openMealDialog("restock", pm),
+              },
+              [svgIcon("restock"), `Restock (${pm.defaultPortions})`]
+            ),
             pm.recipe
-              ? el("button", {
-                  class: "btn btn-compact",
-                  type: "button",
-                  text: "Recipe",
-                  onclick: () => openRecipeDialog("past", pm),
-                })
+              ? el(
+                  "button",
+                  {
+                    class: "btn btn-compact",
+                    type: "button",
+                    onclick: () => openRecipeDialog("past", pm),
+                  },
+                  [svgIcon("book"), "Recipe"]
+                )
               : null,
-            el("button", {
-              class: "btn btn-compact btn-ghost",
-              type: "button",
-              text: "Edit",
-              onclick: () => openMealDialog("edit-past", pm),
-            }),
+            el(
+              "button",
+              {
+                class: "btn btn-compact btn-ghost",
+                type: "button",
+                onclick: () => openMealDialog("edit-past", pm),
+              },
+              [svgIcon("edit"), "Edit"]
+            ),
             el("button", {
               class: "btn btn-compact btn-ghost",
               type: "button",
@@ -935,73 +1030,108 @@
 
     for (const meal of active) {
       const fresh = Core.mealFreshness(meal, today);
-      const macroStr = Core.formatMacroBar(meal.macros);
       const freshClass = fresh.level === "fresh" ? "badge" : `badge ${fresh.level}`;
 
-      const card = el("article", { class: "meal-card", dataset: { level: fresh.level } }, [
-        el("div", { class: "meal-head" }, [
-          el("h3", { class: "meal-title", text: meal.name }),
-          el("div", { class: "badges" }, [
-            el("span", {
-              class: `badge ${meal.storage}`,
-              text: meal.storage === "freezer" ? "Freezer" : "Fridge",
+      const card = el(
+        "article",
+        { class: "meal-card", dataset: { storage: meal.storage, level: fresh.level } },
+        [
+          el("div", { class: "meal-head" }, [
+            el("h3", { class: "meal-title", text: meal.name }),
+            el("div", { class: "badges" }, [
+              el("span", { class: `badge ${meal.storage}` }, [
+                svgIcon(meal.storage === "freezer" ? "freezer" : "fridge"),
+                meal.storage === "freezer" ? "Freezer" : "Fridge",
+              ]),
+              el("span", { class: freshClass, text: fresh.label }),
+            ]),
+          ]),
+          el("div", { class: "stepper-row" }, [
+            el("button", {
+              class: "stepper-btn minus",
+              type: "button",
+              "aria-label": `Consume one portion of ${meal.name}`,
+              text: "−",
+              onclick: () => handleStepPortions(meal, -1),
             }),
-            el("span", { class: freshClass, text: fresh.label }),
+            el("div", { class: "stepper-count" }, [
+              el("strong", { text: String(meal.portionsLeft) }),
+              el("span", { text: meal.portionsLeft === 1 ? "portion left" : "portions left" }),
+            ]),
+            el("button", {
+              class: "stepper-btn plus",
+              type: "button",
+              "aria-label": `Add one portion of ${meal.name}`,
+              text: "+",
+              onclick: () => handleStepPortions(meal, 1),
+            }),
           ]),
-        ]),
-        el("div", { class: "stepper-row" }, [
-          el("button", {
-            class: "stepper-btn minus",
-            type: "button",
-            "aria-label": `Consume one portion of ${meal.name}`,
-            text: "−",
-            onclick: () => handleStepPortions(meal, -1),
-          }),
-          el("div", { class: "stepper-count" }, [
-            el("strong", { text: String(meal.portionsLeft) }),
-            el("span", { text: meal.portionsLeft === 1 ? "portion left" : "portions left" }),
-          ]),
-          el("button", {
-            class: "stepper-btn plus",
-            type: "button",
-            "aria-label": `Add one portion of ${meal.name}`,
-            text: "+",
-            onclick: () => handleStepPortions(meal, 1),
-          }),
-        ]),
-        el("div", {
-          class: macroStr ? "macro-bar" : "macro-bar empty",
-          text: macroStr || "No macros logged",
-        }),
-        meal.notes ? el("p", { class: "meal-note", text: meal.notes }) : null,
-        el("div", { class: "meal-actions" }, [
-          meal.recipe
-            ? el("button", {
-                class: "btn btn-compact",
+          buildMacroBlock(meal.macros),
+          meal.notes ? el("p", { class: "meal-note", text: meal.notes }) : null,
+          el("div", { class: "meal-actions" }, [
+            meal.recipe
+              ? el(
+                  "button",
+                  {
+                    class: "btn btn-compact",
+                    type: "button",
+                    onclick: () => openRecipeDialog("active", meal),
+                  },
+                  [svgIcon("book"), "Recipe"]
+                )
+              : null,
+            el(
+              "button",
+              {
+                class: "btn btn-compact btn-ghost",
                 type: "button",
-                text: "Recipe",
-                onclick: () => openRecipeDialog("active", meal),
-              })
-            : null,
-          el("button", {
-            class: "btn btn-compact btn-ghost",
-            type: "button",
-            text: "Edit",
-            onclick: () => openMealDialog("edit-active", meal),
-          }),
-          el("button", {
-            class: "btn btn-compact btn-ghost",
-            type: "button",
-            text: "Finish",
-            onclick: () => handleFinishMeal(meal),
-          }),
-        ]),
-      ]);
+                onclick: () => openMealDialog("edit-active", meal),
+              },
+              [svgIcon("edit"), "Edit"]
+            ),
+            el(
+              "button",
+              {
+                class: "btn btn-compact btn-ghost",
+                type: "button",
+                onclick: () => handleFinishMeal(meal),
+              },
+              [svgIcon("check"), "Finish"]
+            ),
+          ]),
+        ]
+      );
       host.appendChild(card);
     }
   }
 
-  function handleStepPortions(meal, delta) {
+  async function handleStepPortions(meal, delta) {
+    const nextQty = Math.max(0, meal.portionsLeft + delta);
+    let ok;
+    if (delta < 0 && nextQty === 0) {
+      ok = await askConfirm({
+        title: "Finish last portion?",
+        message: `Use the last portion of "${meal.name}"? It will move to Past Preps with its macros and recipe saved.`,
+        okLabel: "Finish Meal",
+        danger: false,
+      });
+    } else if (delta < 0) {
+      ok = await askConfirm({
+        title: "Update quantity?",
+        message: `Reduce "${meal.name}" from ${meal.portionsLeft} to ${nextQty} ${nextQty === 1 ? "portion" : "portions"} left?`,
+        okLabel: "Use 1 Portion",
+        danger: false,
+      });
+    } else {
+      ok = await askConfirm({
+        title: "Update quantity?",
+        message: `Increase "${meal.name}" from ${meal.portionsLeft} to ${nextQty} portions left?`,
+        okLabel: "Add 1 Portion",
+        danger: false,
+      });
+    }
+    if (!ok) return;
+
     const prevSnapshot = JSON.parse(JSON.stringify(state.data));
     const res = Core.stepMealPortions(state.data, meal.id, delta);
     commitChange(res.data);
@@ -1016,7 +1146,14 @@
     }
   }
 
-  function handleFinishMeal(meal) {
+  async function handleFinishMeal(meal) {
+    const ok = await askConfirm({
+      title: `Finish "${meal.name}"?`,
+      message: `Mark all ${meal.portionsLeft} remaining ${meal.portionsLeft === 1 ? "portion" : "portions"} finished and move to Past Preps?`,
+      okLabel: "Move to Past Preps",
+      danger: false,
+    });
+    if (!ok) return;
     const prevSnapshot = JSON.parse(JSON.stringify(state.data));
     const res = Core.finishMeal(state.data, meal.id);
     commitChange(res.data);
@@ -1499,33 +1636,50 @@
       return;
     }
 
+    const grouped = new Map();
     for (const item of filtered) {
-      const metaText = item.notes ? `${item.category} · ${item.notes}` : item.category;
-      const row = el("div", { class: "pantry-row", dataset: { status: item.status } }, [
-        el("div", { class: "pantry-info" }, [
-          el("div", { class: "pantry-name", text: item.name }),
-          el("div", { class: "pantry-meta", text: metaText }),
+      if (!grouped.has(item.category)) grouped.set(item.category, []);
+      grouped.get(item.category).push(item);
+    }
+
+    for (const [catName, items] of grouped.entries()) {
+      const grid = el("div", { class: "pantry-grid" });
+      for (const item of items) {
+        const row = el("div", { class: "pantry-row", dataset: { status: item.status } }, [
+          el("div", { class: "pantry-info" }, [
+            el("div", { class: "pantry-name", text: item.name }),
+            item.notes ? el("div", { class: "pantry-meta", text: item.notes }) : null,
+          ]),
+          el("button", {
+            class: "status-pill",
+            type: "button",
+            dataset: { status: item.status },
+            "aria-label": `${item.name} is ${STATUS_LABELS[item.status]}. Tap to cycle status.`,
+            text: STATUS_LABELS[item.status],
+            onclick: () => {
+              const res = Core.togglePantryItemStatus(state.data, item.id);
+              commitChange(res.data);
+            },
+          }),
+          el("button", {
+            class: "btn btn-compact btn-ghost",
+            type: "button",
+            "aria-label": `Edit ${item.name}`,
+            text: "Edit",
+            onclick: () => openPantryDialog(item),
+          }),
+        ]);
+        grid.appendChild(row);
+      }
+
+      const section = el("section", { class: "pantry-group" }, [
+        el("div", { class: "pantry-group-head" }, [
+          el("h2", { text: catName }),
+          el("span", { class: "pantry-group-count", text: String(items.length) }),
         ]),
-        el("button", {
-          class: "status-pill",
-          type: "button",
-          dataset: { status: item.status },
-          "aria-label": `${item.name} is ${STATUS_LABELS[item.status]}. Tap to cycle status.`,
-          text: STATUS_LABELS[item.status],
-          onclick: () => {
-            const res = Core.togglePantryItemStatus(state.data, item.id);
-            commitChange(res.data);
-          },
-        }),
-        el("button", {
-          class: "btn btn-compact btn-ghost",
-          type: "button",
-          "aria-label": `Edit ${item.name}`,
-          text: "Edit",
-          onclick: () => openPantryDialog(item),
-        }),
+        grid,
       ]);
-      host.appendChild(row);
+      host.appendChild(section);
     }
   }
 

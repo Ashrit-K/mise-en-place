@@ -26,7 +26,10 @@
   <dialog id="pin-dialog" class="modal modal-narrow modal-top" closedby="none" aria-labelledby="pin-title">
     <form id="pin-form" novalidate>
       <div class="auth-head">
-        <h1 id="pin-title">Mise en Place</h1>
+        <div class="auth-brand-row">
+          <img src="icon.svg" alt="" class="brand-mark" width="28" height="28">
+          <h1 id="pin-title">Mise en Place</h1>
+        </div>
         <p id="pin-sub" class="auth-sub">Enter your PIN to unlock the kitchen.</p>
       </div>
       <div class="modal-body">
@@ -53,7 +56,10 @@
   <dialog id="setup-dialog" class="modal modal-top" closedby="none" aria-labelledby="setup-title">
     <form id="setup-form" novalidate>
       <div class="auth-head">
-        <h1 id="setup-title">Set Up Mise en Place</h1>
+        <div class="auth-brand-row">
+          <img src="icon.svg" alt="" class="brand-mark" width="28" height="28">
+          <h1 id="setup-title">Set Up Mise en Place</h1>
+        </div>
         <p class="auth-sub">Connect your private GitHub data repo once. Your token stays encrypted on this device behind your PIN.</p>
       </div>
       <div class="modal-body">
@@ -331,7 +337,7 @@
         <h1 id="confirm-title">Confirm</h1>
       </div>
       <div class="modal-body">
-        <p id="confirm-msg" style="margin:0; font-size:14.5px; color:var(--ink-2);"></p>
+        <p id="confirm-msg" style="margin:0; font-size:15px; color:var(--ink-2); line-height:1.5;"></p>
       </div>
       <div class="modal-foot">
         <button class="btn" value="cancel" autofocus>Cancel</button>
@@ -343,32 +349,56 @@
   <!-- Main App Shell -->
   <div class="wrap">
     <header class="topbar">
-      <span class="brand"><i class="brand-dot" aria-hidden="true"></i><span>Mise en Place</span></span>
-      <button id="sync-btn" class="sync-pill" type="button" data-state="synced" title="Click to refresh from GitHub">Synced</button>
+      <span class="brand">
+        <img src="icon.svg" alt="" class="brand-mark" width="24" height="24">
+        <span>Mise en Place</span>
+      </span>
+      <button id="sync-btn" class="sync-pill" type="button" data-state="synced" title="Tap to refresh from GitHub">Synced</button>
       <span class="topbar-spacer"></span>
       <div class="topbar-actions">
-        <button id="copy-ai-btn" class="btn btn-compact btn-ai" type="button">Copy for AI</button>
-        <button id="pair-btn" class="btn btn-compact" type="button">Link Device</button>
+        <button id="copy-ai-btn" class="btn btn-compact btn-ai" type="button">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 3v4M21 5h-4M5 17v4M7 19H3"/></svg>
+          <span>Copy for AI</span>
+        </button>
+        <button id="pair-btn" class="btn btn-compact" type="button" aria-label="Link another device">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v3M14 20h7"/></svg>
+          <span class="hide-xs">Link</span>
+        </button>
         <button id="theme-btn" class="btn btn-compact" type="button" aria-label="Toggle color theme">Theme</button>
-        <button id="lock-btn" class="btn btn-compact" type="button">Lock</button>
+        <button id="lock-btn" class="btn btn-compact" type="button" aria-label="Lock app">
+          <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <span class="hide-xs">Lock</span>
+        </button>
       </div>
     </header>
 
     <section class="summary-strip" aria-label="Kitchen overview">
       <button class="kpi-btn" type="button" data-jump="fridge">
-        <span class="kpi-label">Fridge</span>
+        <span class="kpi-top">
+          <span class="kpi-label">Fridge</span>
+          <svg class="ico kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>
+        </span>
         <span class="kpi-val fridge" id="kpi-fridge">0</span>
       </button>
       <button class="kpi-btn" type="button" data-jump="freezer">
-        <span class="kpi-label">Freezer</span>
+        <span class="kpi-top">
+          <span class="kpi-label">Freezer</span>
+          <svg class="ico kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07"/></svg>
+        </span>
         <span class="kpi-val freezer" id="kpi-freezer">0</span>
       </button>
       <button class="kpi-btn" type="button" data-jump="pantry">
-        <span class="kpi-label">In Stock</span>
+        <span class="kpi-top">
+          <span class="kpi-label">In Stock</span>
+          <svg class="ico kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>
+        </span>
         <span class="kpi-val" id="kpi-instock">0</span>
       </button>
       <button class="kpi-btn" type="button" data-jump="low">
-        <span class="kpi-label">Low / Out</span>
+        <span class="kpi-top">
+          <span class="kpi-label">Low / Out</span>
+          <svg class="ico kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>
+        </span>
         <span class="kpi-val warn" id="kpi-low">0</span>
       </button>
     </section>
@@ -402,20 +432,20 @@
         <search>
           <div class="pantry-search-row">
             <label for="pantry-search" class="visually-hidden">Search pantry ingredients</label>
-            <input id="pantry-search" type="search" placeholder="Search spices & ingredients..."
+            <input id="pantry-search" type="search" placeholder="Search spices &amp; ingredients..."
                    autocorrect="off" autocapitalize="none" spellcheck="false">
             <button id="add-pantry-btn" class="btn btn-primary" type="button">+ Add</button>
             <button id="bulk-pantry-btn" class="btn" type="button">Bulk Add</button>
           </div>
         </search>
-        <div class="chip-row" id="pantry-cat-chips" role="group" aria-label="Filter by category"></div>
+        <div class="pantry-chips" id="pantry-cat-chips" role="group" aria-label="Filter by category"></div>
       </div>
-      <div id="pantry-list" class="pantry-grid"></div>
+      <div id="pantry-list" class="pantry-sections"></div>
     </section>
 
     <footer>
       <span id="footer-updated">Not synced yet</span>
-      <span>Private GitHub-backed kitchen inventory</span>
+      <span>Mise en Place · Private GitHub-backed kitchen inventory</span>
     </footer>
   </div>
 
