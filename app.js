@@ -1219,11 +1219,7 @@
     const mode = getSelectedRadio($("meal-form"), "macroMode");
     const raw = readMealFormRawMacros();
     if (mode === "batch") {
-      const modeKind = $("meal-mode").value;
-      const count =
-        modeKind === "edit-active"
-          ? Number($("meal-portions-total").value) || Number($("meal-portions-left").value) || 1
-          : Number($("meal-portions-left").value) || 1;
+      const count = Number($("meal-portions-left").value) || 1;
       return Core.divideBatchMacros(raw, count);
     }
     return Core.normalizeMacros(raw);
@@ -1254,7 +1250,7 @@
     }
   }
 
-  for (const id of ["meal-kcal", "meal-protein", "meal-carbs", "meal-fat", "meal-sodium", "meal-portions-left", "meal-portions-total"]) {
+  for (const id of ["meal-kcal", "meal-protein", "meal-carbs", "meal-fat", "meal-sodium", "meal-portions-left"]) {
     $(id).addEventListener("input", updateMealMacroPreview);
   }
   for (const r of $("meal-form").querySelectorAll('input[name="macroMode"]')) {
@@ -1278,8 +1274,6 @@
 
     setSelectedRadio(form, "macroMode", "portion");
 
-    const showTotal = mode === "edit-active";
-    $("meal-portions-total-wrap").hidden = !showTotal;
     $("meal-best-before-wrap").hidden = mode === "edit-past";
     $("meal-delete-btn").hidden = mode === "add" || mode === "restock";
 
@@ -1291,7 +1285,6 @@
       $("meal-name").value = "";
       setSelectedRadio(form, "storage", defaultStorage || "fridge");
       $("meal-portions-left").value = "4";
-      $("meal-portions-total").value = "4";
       $("meal-date").value = Core.todayIsoDate();
       $("meal-best-before").value = "";
       $("meal-kcal").value = "";
@@ -1309,7 +1302,6 @@
       $("meal-name").value = item.name;
       setSelectedRadio(form, "storage", item.storage);
       $("meal-portions-left").value = String(item.portionsLeft);
-      $("meal-portions-total").value = String(item.portionsTotal);
       $("meal-date").value = item.prepDate;
       $("meal-best-before").value = item.bestBefore || "";
       $("meal-kcal").value = item.macros.kcal !== null ? String(item.macros.kcal) : "";
@@ -1327,7 +1319,6 @@
       $("meal-name").value = item.name;
       setSelectedRadio(form, "storage", item.defaultStorage || "fridge");
       $("meal-portions-left").value = String(item.defaultPortions || 4);
-      $("meal-portions-total").value = String(item.defaultPortions || 4);
       $("meal-date").value = Core.todayIsoDate();
       $("meal-best-before").value = "";
       $("meal-kcal").value = item.macros.kcal !== null ? String(item.macros.kcal) : "";
@@ -1345,7 +1336,6 @@
       $("meal-name").value = item.name;
       setSelectedRadio(form, "storage", item.defaultStorage || "fridge");
       $("meal-portions-left").value = String(item.defaultPortions || 4);
-      $("meal-portions-total").value = String(item.defaultPortions || 4);
       $("meal-date").value = item.lastPrepped || Core.todayIsoDate();
       $("meal-kcal").value = item.macros.kcal !== null ? String(item.macros.kcal) : "";
       $("meal-protein").value = item.macros.protein !== null ? String(item.macros.protein) : "";
@@ -1403,10 +1393,7 @@
     const storage = getSelectedRadio($("meal-form"), "storage") === "freezer" ? "freezer" : "fridge";
     const storageLabel = storage === "freezer" ? "Freezer" : "Fridge";
     const portionsLeft = Math.max(1, Math.round(Number($("meal-portions-left").value) || 1));
-    const portionsTotal =
-      mode === "edit-active"
-        ? Math.max(portionsLeft, Math.round(Number($("meal-portions-total").value) || portionsLeft))
-        : portionsLeft;
+    const portionsTotal = mode === "edit-active" ? undefined : portionsLeft;
     const prepDate = $("meal-date").value || Core.todayIsoDate();
     const bestBefore = $("meal-best-before").value || null;
     const macros = computeEffectiveMealMacros();
